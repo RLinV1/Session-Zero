@@ -1,6 +1,6 @@
 # ADR 0083: Studio view results without unused timestamps and hashes
 
-**Status:** Proposed. Awaiting review by the Real-Time Architecture owner. No code changes until accepted.
+**Status:** Proposed. Raymond (Real-Time Architecture owner) waived the review on 2026-11-28. Not implemented yet.
 **Amends:** the Studio view schemas of ADR 0073 (`packages/shared/src/studio.ts`, `packages/shared/src/studioAuthoring.ts`).
 **Change:** `openspec/changes/interactive-ai-scene-studio`, task 7.3. **Requirements:** FR-GM-26, FR-GM-27.
 
