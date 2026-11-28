@@ -104,6 +104,21 @@ describe("connecting an AI app to builds (FR-GM-26, ADR 0073)", () => {
     expect(back?.getAttribute("href")).toBe("https://ai-app.test.invalid/oauth/callback?error=invalid_scope");
   });
 
+  it("names Studio's address when the app asked for another one, and offers the way back as the main action (FR-GM-26)", async () => {
+    const back = "https://ai-app.test.invalid/oauth/callback?error=invalid_target&state=s";
+    studio.checkRequest.mockResolvedValue({ ok: false, status: 400, error: "x", redirectTo: back, reason: "invalid_target", studioAddress: "https://sessionzero.test.invalid/mcp/studio" });
+    await render(<StudioConnectPage />);
+    expect(text()).toContain("This AI app is connecting to the wrong address");
+    expect(host.querySelector("code")?.textContent).toBe("https://sessionzero.test.invalid/mcp/studio");
+    expect(text()).toContain("remove this connection and add Studio again");
+    expect(text()).toContain("tells ai-app.test.invalid that this connection didn't work");
+    const link = host.querySelector("a.cta");
+    expect(link?.textContent).toBe("Back to ai-app.test.invalid");
+    expect(link?.getAttribute("href")).toBe(back);
+    // Still never followed without the person's click (RFC 9700 §4.11.2).
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it("says when there's no open build to connect", async () => {
     studio.checkRequest.mockResolvedValue({ ok: true, request: { ...request, builds: [] } });
     await render(<StudioConnectPage />);

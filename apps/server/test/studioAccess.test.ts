@@ -170,6 +170,17 @@ describe("delegated Studio consent and tokens (FR-GM-26, ADR 0073)", () => {
     expect(Object.fromEntries(redirect.searchParams)).toMatchObject({ error: "invalid_request", state: "s-123", iss: TEST_ORIGIN });
   });
 
+  it("tells the page why a request for another address failed, and names Studio's address (FR-GM-26)", async () => {
+    const client = await (await registerClient(server.base)).json() as { client_id: string };
+    const owner = await server.signUp();
+    const res = await owner.request("GET", `/api/oauth/authorize?${new URLSearchParams(authorizeParams(client.client_id, pkcePair().challenge, { resource: `${TEST_ORIGIN}/mcp/build` }))}`);
+    expect(res.status).toBe(400);
+    const body = await res.json() as { reason: string; studioAddress: string; redirectTo: string };
+    expect(body).toMatchObject({ code: "redirect", reason: "invalid_target", studioAddress: TEST_RESOURCE });
+    // The way back carries the error to the AI app, so its connect step can end.
+    expect(Object.fromEntries(new URL(body.redirectTo).searchParams)).toMatchObject({ error: "invalid_target", state: "s-123", iss: TEST_ORIGIN });
+  });
+
   it("sends a refusal back to the AI app and grants nothing", async () => {
     const { account, id } = await startBuild();
     const client = await (await registerClient(server.base)).json() as { client_id: string };

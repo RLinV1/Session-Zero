@@ -4983,6 +4983,8 @@ button.secondary.share-reset:hover:not(:disabled) { border-color: var(--danger);
 .studio-connect fieldset { display: flex; flex-direction: column; gap: var(--space-1); border: 1px solid var(--border, currentColor); border-radius: 0.5rem; padding: var(--space-2) var(--space-3); margin: 0; min-width: 0; }
 .studio-connect label.checkbox { overflow-wrap: anywhere; }
 .studio-connect .row { flex-wrap: wrap; gap: var(--space-2); }
+.studio-connect a.studio-connect-back { align-self: flex-start; display: inline-flex; align-items: center; color: var(--on-accent); text-decoration: none; }
+.studio-connect-address { overflow-wrap: anywhere; user-select: all; }
 .studio-connections { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .studio-connections h2 { font-size: var(--fs-md, 1.1rem); margin: 0; }
 .studio-connections > p, .studio-connections li > p { margin: 0; overflow-wrap: anywhere; }

@@ -25,6 +25,11 @@ export const studioZhTW = {
   "studio.connect.invalidTitle": "無法使用這個連線要求",
   "studio.connect.failed": "無法傳送你的回覆，請再試一次。",
   "studio.connect.goBack": ({ host }) => cjk`返回${host}`,
+  "studio.connect.goBackExplains": ({ host }) => cjk`返回會告訴${host}這次連線沒有成功，讓它停止等待。`,
+  "studio.connect.wrongAddressTitle": "這個 AI 應用程式連到錯誤的位址",
+  "studio.connect.wrongAddress": "這個應用程式要求連接的 Session Zero 位址不是工作室，因此無法使用這次連線。",
+  "studio.connect.studioAddressIs": "工作室的位址是",
+  "studio.connect.wrongAddressFix": "請在你的 AI 應用程式中移除這個連線，並用該位址重新加入工作室，然後從那裡連接。",
 
   "studio.grants.title": "AI 應用程式連線",
   "studio.grants.intro": "在你中斷連線或連線結束之前，這些 AI 應用程式可以處理這個建置。",

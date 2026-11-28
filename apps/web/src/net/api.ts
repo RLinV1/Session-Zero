@@ -110,8 +110,11 @@ export interface StudioConsentRequest {
 
 export type StudioConsentCheck =
   | { ok: true; request: StudioConsentRequest }
-  /** `redirectTo` is set when the error should go back to the AI app rather than stay on the page. */
-  | { ok: false; status: number; error: string; redirectTo: string | null };
+  /**
+   * `redirectTo` is set when the error should go back to the AI app rather than stay on the page.
+   * `reason` is the OAuth error it carries; for `invalid_target`, `studioAddress` is the address to connect instead.
+   */
+  | { ok: false; status: number; error: string; redirectTo: string | null; reason: string | null; studioAddress: string | null };
 
 /** One live AI app connection that includes a build, as the build page lists it. */
 export interface StudioGrantView {
@@ -546,7 +549,7 @@ export const api = {
     async checkRequest(query: string): Promise<StudioConsentCheck> {
       const res = await apiFetch(`/api/oauth/authorize${query}`);
       if (res.status === 401) onSignedOut();
-      const body = await res.json().catch(() => ({})) as { error?: unknown; redirectTo?: unknown } & Partial<StudioConsentRequest>;
+      const body = await res.json().catch(() => ({})) as { error?: unknown; redirectTo?: unknown; reason?: unknown; studioAddress?: unknown } & Partial<StudioConsentRequest>;
       const consent = res.ok ? ConsentResponse.safeParse(body) : null;
       if (consent?.success) return { ok: true, request: consent.data };
       return {
@@ -554,6 +557,8 @@ export const api = {
         status: res.status,
         error: typeof body.error === "string" ? body.error : t("api.requestFailed", { status: res.status }),
         redirectTo: typeof body.redirectTo === "string" ? body.redirectTo : null,
+        reason: typeof body.reason === "string" ? body.reason : null,
+        studioAddress: typeof body.studioAddress === "string" && /^https?:\/\//i.test(body.studioAddress) ? body.studioAddress : null,
       };
     },
     /** The owner's answer; the server says where to send the browser back to the AI app. */

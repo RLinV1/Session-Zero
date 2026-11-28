@@ -27,6 +27,11 @@ export const studio = {
   "studio.connect.invalidTitle": "This connection request can't be used",
   "studio.connect.failed": "Couldn't send your answer. Try again.",
   "studio.connect.goBack": ({ host }: { host: string }) => `Back to ${host}`,
+  "studio.connect.goBackExplains": ({ host }: { host: string }) => `Going back tells ${host} that this connection didn't work, so it stops waiting.`,
+  "studio.connect.wrongAddressTitle": "This AI app is connecting to the wrong address",
+  "studio.connect.wrongAddress": "The app asked to connect to a Session Zero address that isn't Studio, so this connection can't be used.",
+  "studio.connect.studioAddressIs": "Studio's address is",
+  "studio.connect.wrongAddressFix": "In your AI app, remove this connection and add Studio again with that address. Then connect from there.",
 
   "studio.grants.title": "AI app connections",
   "studio.grants.intro": "These AI apps can work on this build until you disconnect them or the connection ends.",
