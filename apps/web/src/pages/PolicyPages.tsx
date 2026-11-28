@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { formatDateTime } from "@vtt/shared";
 import { getLocale, t, tFor } from "../i18n/locale";
 import { Link } from "../Link";
@@ -17,7 +17,7 @@ import { AccountLinks } from "./home/AccountLinks";
  * In another language the page is translated, says the English version governs, and links to it:
  * `?lang=en` shows the English text in the same page (localization).
  */
-export const POLICIES_UPDATED = { iso: "2026-11-27", label: "27 November 2026" };
+export const POLICIES_UPDATED = { iso: "2026-11-28", label: "28 November 2026" };
 
 /** Where a person reaches the project: the repository's issue tracker. */
 const CONTACT_URL = "https://github.com/RLinV1/Session-Zero/issues";
@@ -31,6 +31,11 @@ function PolicyPage({ page, title, lead, children }: { page: PolicyPageName; tit
   const english = translated && new URLSearchParams(location.search).get("lang") === "en";
   const tr = english ? tFor("en") : t;
   const updated = english || !translated ? POLICIES_UPDATED.label : formatDateTime(getLocale(), new Date(`${POLICIES_UPDATED.iso}T12:00:00Z`), { dateStyle: "long" });
+  // A link such as /privacy#contact (the Studio listing's support link) lands on its part. The page
+  // renders after the browser looks for the anchor, so the jump is made here.
+  useEffect(() => {
+    if (location.hash.length > 1) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  }, []);
   return (
     <div className="policy-page">
       <div className="page-shell page-bar">
@@ -59,9 +64,9 @@ function PolicyPage({ page, title, lead, children }: { page: PolicyPageName; tit
   );
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+function Part({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section className="policy-part">
+    <section className="policy-part" id={id}>
       <h2>{title}</h2>
       {children}
     </section>
@@ -155,7 +160,7 @@ export function PrivacyPage() {
             </ul>
           </Part>
 
-          <Part title={tr("privacy.contact.title")}>
+          <Part id="contact" title={tr("privacy.contact.title")}>
             <p>
               {tr("privacy.contact.before")}
               <a href={CONTACT_URL}>{tr("privacy.contact.link")}</a>
