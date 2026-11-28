@@ -1,3 +1,4 @@
+import { correctionRequestForModel, revisionForModel } from "./studio/forModel";
 import { registerStudioTools } from "./studio/tools";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { BUILD_LIMITS, BuildKey, BuildPass, StudioChatCorrectionInput, StudioProposalInput, DraftEncounter, DraftMap, GameProfile, MAX_TERRAIN_CELLS } from "@vtt/shared";
@@ -321,7 +322,7 @@ export function createStudioBuildMcpServer(deps: BuildToolDeps, token: string): 
       return { crop: JSON.parse(bounds) as unknown, data: Buffer.from(await response.arrayBuffer()).toString("base64") };
     }).catch(() => null);
     // The final request read authorizes disclosure even if crop rendering failed or access changed.
-    const saved = await json(correction(buildId, "GET", `/requests/${requestId}`)) as Record<string, unknown>;
+    const saved = correctionRequestForModel(await json(correction(buildId, "GET", `/requests/${requestId}`)) as Record<string, unknown>);
     const payload = { ...saved, inspectionCrop: picture?.crop ?? null,
       ...(!picture && { inspectionCropMessage: "Studio could not render the crop. Use the saved instruction, scene and edit scope." }),
     };
@@ -346,7 +347,7 @@ export function createStudioBuildMcpServer(deps: BuildToolDeps, token: string): 
     inputSchema: z.object({ buildId: buildIdArg, mapKey: BuildKey, revisionId: z.uuid() }),
     annotations: READ,
   }, ({ buildId, mapKey, revisionId }) => guarded("studio_get_revision", async () =>
-    success(await json(correction(buildId, "GET", `/maps/${mapKey}/revisions/${revisionId}`)))));
+    success(revisionForModel(await json(correction(buildId, "GET", `/maps/${mapKey}/revisions/${revisionId}`)) as Record<string, unknown>))));
 
   SHARED_TOOLS.forEach(register);
   register(CHECK_TOOL);

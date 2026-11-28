@@ -191,6 +191,15 @@ function itemView(item: BuildItemRecord, read?: { build: BuildRecord; files: Rea
   };
 }
 
+/**
+ * A draft item as an AI app reads it, through a pass or Studio: no edit time and no library id, which
+ * only the owner's page uses. The AI never sends either back; writes read the version from the store.
+ */
+function itemForAi(item: BuildItemRecord, read?: { build: BuildRecord; files: ReadonlyMap<string, BuildFileRecord> }) {
+  const { updatedAt: _updatedAt, publishedId: _publishedId, ...view } = itemView(item, read);
+  return view;
+}
+
 function buildSummary(build: BuildRecord) {
   return {
     id: build.id, name: build.name, status: build.status, createdAt: build.createdAt, updatedAt: build.updatedAt,
@@ -863,7 +872,7 @@ export function registerBuildRoutes(app: Express, deps: Deps) {
         allowed: allowedOf(build),
         profile: build.gameProfile,
         files: files.map(fileForPass),
-        items: items.map((item) => itemView(item, read)),
+        items: items.map((item) => itemForAi(item, read)),
         limits: BUILD_LIMITS,
       });
     })().catch(failed(res));
@@ -1185,7 +1194,7 @@ export function registerBuildRoutes(app: Express, deps: Deps) {
     try {
       const saved = await store.saveBuildItem(item, max, { ...guard, ...delegationOf(res) });
       const files = build && saved.kind === "map" ? new Map((await store.listBuildFiles(build.id)).map((f) => [f.id, f])) : null;
-      res.json({ item: itemView(saved, build && files ? { build, files } : undefined) });
+      res.json({ item: itemForAi(saved, build && files ? { build, files } : undefined) });
     } catch (err) {
       preparationFailure(res, err);
       if (err instanceof BuildItemChangedError) return void res.status(409).json({ error: AI_READ_OLD_VERSION });

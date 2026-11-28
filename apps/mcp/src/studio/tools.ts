@@ -105,8 +105,8 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
       if (map?.status === "saved") await send(buildId, "POST", "/binding", { fileId: map.fileId }, locale);
       if (context) await send(buildId, "POST", "/studio/context", context, locale);
       await snapshot(buildId, locale);
-    } catch (e) { if (e instanceof StudioHttpError) e.partial = { buildId, bindingVersion: 1, outcomes }; throw e; }
-    const payload = { buildId, bindingVersion: 1, outcomes };
+    } catch (e) { if (e instanceof StudioHttpError) e.partial = { buildId, outcomes }; throw e; }
+    const payload = { buildId, outcomes };
     return text(payload, { ...payload, outcomes: outcomes.map(({ code: _code, ...outcome }) => outcome) });
   }));
   registerAppTool(server, "studio_snapshot", {
@@ -158,7 +158,11 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
   registerAppTool(server, "studio_correction_history", {
     title: "Load correction history", description: "Read saved requests and revision headers for this scene.",
     inputSchema: mapArgs, annotations: READ, _meta: appOnly,
-  }, ({ buildId, mapKey, locale }) => guarded(locale, async () => text(StudioCorrectionHistory.parse(await authoring(buildId, mapKey, "GET", "/revisions", locale)))));
+  }, ({ buildId, mapKey, locale }) => guarded(locale, async () => {
+    const history = StudioCorrectionHistory.parse(await authoring(buildId, mapKey, "GET", "/revisions", locale));
+    // A request's save time is the owner's history, not the view's: the view dates revisions only.
+    return text({ ...history, requests: history.requests.map(({ at: _at, ...request }) => request) });
+  }));
   registerAppTool(server, "studio_revision_view", {
     title: "Show a saved revision", description: "Read the display projection of one exact revision for comparison.",
     inputSchema: mapArgs.extend({ revisionId: z.uuid() }), annotations: READ, _meta: appOnly,

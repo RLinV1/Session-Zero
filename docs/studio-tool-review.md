@@ -71,3 +71,35 @@ ro = `readOnlyHint`, destr = `destructiveHint`, open = `openWorldHint`. Every to
 
 No tool publishes, deletes a build, changes the owner's choices, or reaches the library, rooms or any build
 outside the grant. Annotations inform the host and grant nothing: the room server authorizes every call.
+
+## Response data audit
+
+Audited 2026-11-28 for success and error results of every tool above, against App review's FAQ: remove
+"unnecessary PII, telemetry/internal identifiers (for example, session, trace, or request IDs; timestamps;
+internal account IDs; or logs) and any auth secrets". IDs the model or view passes to a later call stay.
+
+No result carries an email address, IP address, password or token, token hash, session, trace or request
+ID, grant ID, account or owner ID (`ownerGmId`), storage or S3 key, file URL (other than the public
+`websitePath` page link), or error stack. Unexpected errors return a generic message, and the log
+blanks credentials (`apps/mcp/src/errors.ts` `scrubbed`).
+
+| Tool(s) | Field | Category | Decision | Why |
+|---|---|---|---|---|
+| `get_build`, `save_map`, `save_encounter` | `items[].updatedAt` | timestamp | **Removed** | Only the owner page's concurrency token. AI writes read it from the store. |
+| `get_build`, `save_map`, `save_encounter` | `items[].publishedId` | internal ID (library asset) | **Removed** | The boolean `published` stays. |
+| `studio_get_correction_request` | `at` | timestamp | **Removed** | Unused by the model. |
+| `studio_get_correction_request`, `studio_get_revision` | `scene.binding`, `scene.materializedVersion`, `scene.sourceContentHash`, `scene.creatures[].hash`, and `originalSha256`, `canonicalId`, `previewHash` on `scene.source` and `scene.creatures[].art` | internal digests and content hashes | **Removed** (`apps/mcp/src/studio/forModel.ts`) | The room server's drift detection. Never an input. |
+| `studio_get_revision` | `revision.at` | timestamp | **Removed** | Unused by the model. |
+| `studio_correction_history` | `requests[].at` | timestamp | **Removed** | The view doesn't read it. |
+| `studio_open` | `bindingVersion` | constant | **Removed** | Unused. |
+| `list_builds`, `get_build`, `studio_snapshot` | `ownerName` | personal data (the owner's own display name) | **Kept, disclosed** | The model tells the user whose builds these are, which catches a wrong-account connection. The privacy notice now says the AI app receives it. |
+| `studio_stage_chat_selection` | `expiresAt` | timestamp | Kept | The view's selection-expiry timer. |
+| `studio_correction_history` | `revisions[].at` | timestamp | Kept | The view shows each revision's date. |
+| `studio_snapshot` | `outcomes[].at`, `outcomes[].id`, `intakeOutcomes[].at`, `intakeOutcomes[].id` | timestamps, internal IDs | **Proposed for removal**, [ADR 0083](adr/0083-studio-snapshot-minimal-fields.md) | Required by `packages/shared` schemas. App-only (view) results, unused by the view. |
+| `studio_snapshot`, `studio_inspect_correction`, `studio_revision_view` | `StudioFile.originalSha256`, `.orientation`, `scene.detection.attempt` | content hash, internal counter | **Proposed for removal**, ADR 0083 | Required by shared schemas. Unused by the view. |
+| `studio_revision_view` | `revision.at` | timestamp | **Proposed for removal**, ADR 0083 | Required by `StudioRevisionHeader`. The view dates revisions from the history copy. |
+| `studio_snapshot` | `files[].canonicalId`, `files[].previewHash`, `fingerprint`, `correctionHistoryVersion` | content hashes, version tokens | Kept | The view's image cache keys and refresh triggers. App-only. |
+| all IDs: `buildId`, `fileId`, `mapKey`, `encounterKey`, `revisionId`, `requestId`, `selectionId`, `inspectedVersion`, `workingRevisionId`, `currentRevisionId`, object ids | needed IDs | Kept | Inputs to later calls. |
+| Studio app tools, errors | `_meta["sessionzero/error"]` `{status, code}` | error code | Kept | `_meta` is for the view, not the model's context. Drives sign-in and retry. |
+| Studio app tools, 401 errors | `_meta["mcp/www_authenticate"]` (public metadata URL, `error="invalid_token"`) | auth challenge, not a secret | Kept | Triggers the host's re-link. |
+| Build-family tools, errors | the room server's error text, "Saved before it ended: keys", "Wait N seconds" | user-facing message | Kept | Catalog text from the server, and the model's own keys. |

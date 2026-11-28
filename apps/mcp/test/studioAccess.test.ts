@@ -153,6 +153,10 @@ describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
     const ai = await connectAi(tokens.access_token);
     const saved = await ai.call("save_map", { buildId: id, key: "chapel", name: "Chapel", fileId, proposedGrid: { cellSize: 50, offsetX: 0, offsetY: 0 } });
     expect(saved.isError, saved.text).toBe(false);
+    // The edit time and library id are the owner page's, not the model's (FR-GM-26).
+    expect(saved.json.item).toMatchObject({ key: "chapel", published: false });
+    expect(saved.json.item).not.toHaveProperty("updatedAt");
+    expect(saved.json.item).not.toHaveProperty("publishedId");
     const path = `/api/builds/${id}/studio/authoring/maps/chapel`;
     await ai.call("save_map_setup", { buildId: id, mapKey: "chapel", lines: [
       { kind: "wall", from: { column: 0, row: 1 }, to: { column: 1, row: 1 } },
@@ -176,6 +180,13 @@ describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
     expect(request.images).toHaveLength(1);
     expect(request.images[0]!.mimeType).toBe("image/webp");
     expect(request.json.inspectionCrop).toEqual({ left: 0, top: 0, width: 200, height: 200 });
+    // No save time and no room-server digests or content hashes reach the model (FR-GM-26).
+    expect(request.json).not.toHaveProperty("at");
+    const scene = request.json.scene as Record<string, unknown>;
+    for (const key of ["binding", "materializedVersion", "sourceContentHash"]) expect(scene).not.toHaveProperty(key);
+    for (const key of ["originalSha256", "canonicalId", "previewHash"]) expect(scene.source).not.toHaveProperty(key);
+    expect(scene).toHaveProperty("ids");
+    expect(request.text).not.toMatch(/[0-9a-f]{64}/);
     const args = { buildId: id, requestId, baseRevisionId, operations: [{ op: "terrain.paint", runs: [{ row: 0, start: 0, end: 0, kind: "difficult" }] }] };
     const applied = await ai.call("studio_submit_correction", { ...args, operationId: randomUUID() });
     expect(applied.json).toMatchObject({ status: "advanced", revisionId: expect.any(String) });
@@ -184,6 +195,8 @@ describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
     const reopened = await connectAi(tokens.access_token);
     const read = await reopened.call("studio_get_revision", { buildId: id, mapKey: "chapel", revisionId: stale.json.revisionId });
     expect(read.json).toMatchObject({ revision: { id: stale.json.revisionId, parentId: baseRevisionId } });
+    expect(read.json.revision).not.toHaveProperty("at");
+    expect(read.text).not.toMatch(/[0-9a-f]{64}/);
 
     await unlink(join(room.uploadDir, "fixture"));
     const recovered = await reopened.call("studio_get_correction_request", { buildId: id, requestId });

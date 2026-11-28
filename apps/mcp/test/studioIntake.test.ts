@@ -37,7 +37,7 @@ describe("Studio connected intake and static UI (FR-GM-26, FR-GM-27)",()=>{
   it("opens attached originals with partial outcomes, exposes only ids/status, then recovers through app calls",async()=>{
     const s=await fixture();const opened=await s.call("studio_open",{buildId:s.build.id,mapFiles:[s.descriptor("map")],tokenFiles:[s.descriptor("bad-token","bad"),s.descriptor("token")]});
     expect(opened.response.status).toBe(200);expect(opened.response.headers.get("cache-control")).toBe("no-store");expect(opened.body.result!.isError).not.toBe(true);
-    const data=opened.body.result!.structuredContent!;expect(data).toMatchObject({buildId:s.build.id,bindingVersion:1,outcomes:[{status:"saved",kind:"map"},{status:"failed",code:"image"},{status:"saved",kind:"token"}]});
+    const data=opened.body.result!.structuredContent!;expect(data).toMatchObject({buildId:s.build.id,outcomes:[{status:"saved",kind:"map"},{status:"failed",code:"image"},{status:"saved",kind:"token"}]});
     const cached=JSON.stringify(opened.body);expect(cached).not.toContain("Private owner");expect(cached).not.toContain("Private build");expect(cached).not.toContain("Private art filename");expect(cached).not.toContain(s.tokens.access_token);expect(cached).not.toContain(s.bytes.toString("base64"));expect(cached).not.toContain("download_url");
     const snapshot=(await s.call("studio_snapshot",{buildId:s.build.id})).body.result!.structuredContent!;
     expect(snapshot).toMatchObject({ownerName:"Private owner name",buildName:"Private build title"});expect(snapshot.files).toHaveLength(2);
@@ -69,7 +69,7 @@ describe("Studio connected intake and static UI (FR-GM-26, FR-GM-27)",()=>{
       const expiryMessage = catalog["error.expired"];
       expect(body.result!.isError).not.toBe(true);
       expect(JSON.parse(body.result!.content![0]!.text!)).toEqual({
-        buildId: s.build.id, bindingVersion: 1, outcomes: [
+        buildId: s.build.id, outcomes: [
           { index: 0, kind: "map", status: "failed", message: originMessage },
           { index: 1, kind: "token", status: "failed", message: expiryMessage },
         ],
