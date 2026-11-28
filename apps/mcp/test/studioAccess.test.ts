@@ -87,6 +87,32 @@ describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
     }
   });
 
+  it("states all three annotation hints as booleans on every tool, as docs/studio-tool-review.md justifies them (FR-GM-26)", async () => {
+    const { account, id } = await startBuild();
+    const { tokens } = await connectStudio(room.base, account, [id]);
+    const ai = await connectAi(tokens.access_token);
+    const { tools } = await ai.listTools();
+    // [readOnlyHint, destructiveHint, openWorldHint]. Changing a row is a directory-review decision.
+    const R = [true, false, false], ADD = [false, false, false], REPLACE = [false, true, false];
+    const expected: Record<string, boolean[]> = {
+      list_builds: R, get_build: R, studio_snapshot: R, studio_get_media: R, studio_inspect_correction: R,
+      studio_correction_history: R, studio_revision_view: R, studio_get_revision: R, get_map_setup: R, check_build: R, view_file: R,
+      studio_open: ADD, studio_bind_file: ADD, studio_set_context: ADD, studio_create_correction_request: ADD,
+      studio_start_correction: ADD, studio_get_correction_request: ADD,
+      studio_stage_chat_selection: REPLACE, studio_submit_correction: REPLACE, studio_restore_revision: REPLACE,
+      save_game_profile: REPLACE, save_creatures: REPLACE, save_map: REPLACE, save_map_setup: REPLACE, save_encounter: REPLACE,
+    };
+    expect(Object.keys(expected).sort()).toEqual([...STUDIO_TOOLS].sort());
+    for (const tool of tools) {
+      const hints = tool.annotations ?? {};
+      for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"] as const) {
+        expect(typeof hints[hint], `${tool.name}.${hint}`).toBe("boolean");
+      }
+      if (hints.readOnlyHint) expect(hints.destructiveHint, `${tool.name} is read-only`).toBe(false);
+      expect([hints.readOnlyHint, hints.destructiveHint, hints.openWorldHint], tool.name).toEqual(expected[tool.name]);
+    }
+  });
+
   it("reads and writes only the builds in the grant; another owner's build reads as unknown", async () => {
     const mine = await startBuild();
     const notTicked = await startBuild(mine.account, "Lanternfall");
