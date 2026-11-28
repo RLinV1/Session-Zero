@@ -54,3 +54,20 @@ export const StudioSnapshot = z.object({
   fingerprint: z.string(), refreshIntervalMs: z.number().positive(), websitePath: z.string(),
 });
 export type StudioSnapshot = z.infer<typeof StudioSnapshot>;
+
+/** Result shapes for the embedded app. The room server continues to use the full contracts above. */
+export const StudioAppFile = StudioFile.omit({ originalSha256: true, orientation: true });
+export type StudioAppFile = z.infer<typeof StudioAppFile>;
+export const StudioAppScene = StudioScene.extend({
+  source: StudioAppFile.nullable(),
+  detection: StudioScene.shape.detection.unwrap().omit({ attempt: true }).nullable(),
+});
+export type StudioAppScene = z.infer<typeof StudioAppScene>;
+// Strip extra keys from full preparation receipts after the strict HTTP schema has validated them.
+export const StudioAppPreparationOutcome = z.object(StudioPreparationOutcome.omit({ at: true }).shape);
+export const StudioAppIntakeOutcome = StudioSnapshot.shape.intakeOutcomes.element.omit({ at: true, id: true });
+export const StudioAppSnapshot = StudioSnapshot.extend({
+  files: z.array(StudioAppFile), scene: StudioAppScene,
+  outcomes: z.array(StudioAppPreparationOutcome).max(20), intakeOutcomes: z.array(StudioAppIntakeOutcome),
+});
+export type StudioAppSnapshot = z.infer<typeof StudioAppSnapshot>;

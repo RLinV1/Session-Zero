@@ -1,7 +1,7 @@
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { ResourceNotFoundError, ResourceTemplate, type McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { BuildKey, StudioChatSelectionReference, StudioChatSelectionUpdate, StudioContext, StudioCorrectionHistory, StudioCorrectionInput, StudioCorrectionReceipt, StudioInspection, StudioRestoreInput, StudioRevisionView, StudioSnapshot } from "@vtt/shared";
+import { BuildKey, StudioAppInspection, StudioAppRevisionView, StudioAppSnapshot, StudioChatSelectionReference, StudioChatSelectionUpdate, StudioContext, StudioCorrectionHistory, StudioCorrectionInput, StudioCorrectionReceipt, StudioInspection, StudioRestoreInput, StudioRevisionView, StudioSnapshot } from "@vtt/shared";
 import { ADDITIVE_WRITE, READ, REPLACING_WRITE } from "../annotations";
 import { studioView } from "./view";
 import { studioIntake } from "../../../web/src/i18n/en/studioIntake";
@@ -112,7 +112,7 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
   registerAppTool(server, "studio_snapshot", {
     title: "Read saved Studio preparation", description: "Load saved identity, explicit map/encounter context, prepared layers, detector state and actual preparation outcomes for this view. Identifiers are not credentials.",
     inputSchema: z.object({ buildId: z.uuid(), locale: Locale }), annotations: READ, _meta: appOnly,
-  }, async ({ buildId, locale }) => guarded(locale, async () => text(await snapshot(buildId, locale))));
+  }, async ({ buildId, locale }) => guarded(locale, async () => text(StudioAppSnapshot.parse(await snapshot(buildId, locale)))));
   registerAppTool(server, "studio_bind_file", {
     title: "Show a saved source map", description: "Choose a map file for display in this build; it does not edit a draft map or an encounter.",
     inputSchema: z.object({ buildId: z.uuid(), fileId: z.uuid(), locale: Locale }), annotations: { ...ADDITIVE_WRITE, idempotentHint: true }, _meta: appOnly,
@@ -153,8 +153,10 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
   registerAppTool(server, "studio_inspect_correction", {
     title: "Inspect a saved scene", description: "Load the exact saved scene, its inspection version and editable object extents.",
     inputSchema: mapArgs.extend({ encounterKey: BuildKey.nullable() }), annotations: READ, _meta: appOnly,
-  }, ({ buildId, mapKey, encounterKey, locale }) => guarded(locale, async () => text(StudioInspection.parse(
-    await authoring(buildId, mapKey, "GET", encounterKey === null ? "" : `?encounterKey=${encodeURIComponent(encounterKey)}`, locale)))));
+  }, ({ buildId, mapKey, encounterKey, locale }) => guarded(locale, async () => {
+    const inspection = StudioInspection.parse(await authoring(buildId, mapKey, "GET", encounterKey === null ? "" : `?encounterKey=${encodeURIComponent(encounterKey)}`, locale));
+    return text(StudioAppInspection.parse(inspection));
+  }));
   registerAppTool(server, "studio_correction_history", {
     title: "Load correction history", description: "Read saved requests and revision headers for this scene.",
     inputSchema: mapArgs, annotations: READ, _meta: appOnly,
@@ -166,7 +168,10 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
   registerAppTool(server, "studio_revision_view", {
     title: "Show a saved revision", description: "Read the display projection of one exact revision for comparison.",
     inputSchema: mapArgs.extend({ revisionId: z.uuid() }), annotations: READ, _meta: appOnly,
-  }, ({ buildId, mapKey, revisionId, locale }) => guarded(locale, async () => text(StudioRevisionView.parse(await authoring(buildId, mapKey, "GET", `/revisions/${revisionId}/view`, locale)))));
+  }, ({ buildId, mapKey, revisionId, locale }) => guarded(locale, async () => {
+    const revision = StudioRevisionView.parse(await authoring(buildId, mapKey, "GET", `/revisions/${revisionId}/view`, locale));
+    return text(StudioAppRevisionView.parse(revision));
+  }));
   // Saves an expiring selection row and replaces or clears the previous one, so it is a destructive write by the
   // directory's rules, though it never changes build content (design D15 amendment, 2026-11-28). The server still
   // checks the grant and bounds every edit to the saved selection.

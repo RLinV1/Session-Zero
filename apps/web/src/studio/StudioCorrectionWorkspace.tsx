@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
-  StudioChatSelectionReference, StudioChatSelectionUpdate, StudioCorrectionHistory, StudioInspection, StudioRestoreInput, StudioRevisionView, StudioSnapshot,
+  StudioChatSelectionReference, StudioChatSelectionUpdate, StudioCorrectionHistory, StudioAppInspection, StudioRestoreInput, StudioAppRevisionView, StudioAppSnapshot,
 } from "@vtt/shared";
 import { StudioSceneMap, type StudioMapInteraction } from "./StudioSceneMap";
 import { editLayers, studioObjectLabel, useStudioSelection } from "./StudioSelection";
@@ -9,9 +9,9 @@ import { chatSelectionDetails, type ChatSelectionDetails } from "./chatSelection
 import { studioT, type StudioLocale, type StudioTextKey } from "./text";
 
 export interface StudioAuthoringClient {
-  inspect(mapKey: string, encounterKey: string | null): Promise<StudioInspection>;
+  inspect(mapKey: string, encounterKey: string | null): Promise<StudioAppInspection>;
   history(mapKey: string): Promise<StudioCorrectionHistory>;
-  revision(mapKey: string, revisionId: string): Promise<StudioRevisionView>;
+  revision(mapKey: string, revisionId: string): Promise<StudioAppRevisionView>;
   restore(mapKey: string, input: StudioRestoreInput): Promise<unknown>;
   refresh(): void;
   /** Stages the selection for the user's next chat message; absent when the host can't carry it. */
@@ -33,7 +33,7 @@ function actionError(error: unknown) {
 }
 
 type Tool = "pan" | "region" | "objects";
-interface Compared { base: StudioRevisionView | null; result: StudioRevisionView }
+interface Compared { base: StudioAppRevisionView | null; result: StudioAppRevisionView }
 
 export function studioOperationId() {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -46,7 +46,7 @@ export function studioOperationId() {
 }
 
 export function StudioCorrectionWorkspace({ snapshot, media, locale, authoring, disabled, onWebsiteOpen }: {
-  snapshot: StudioSnapshot;
+  snapshot: StudioAppSnapshot;
   media: Readonly<Record<string, string>>;
   locale: StudioLocale;
   authoring: StudioAuthoringClient;
@@ -55,7 +55,7 @@ export function StudioCorrectionWorkspace({ snapshot, media, locale, authoring, 
 }) {
   const t = (key: StudioTextKey, params?: Record<string, number | string>) => studioT(locale, key, params);
   const { mapKey, encounterKey, sourceFileId } = snapshot.context;
-  const [inspection, setInspection] = useState<StudioInspection | null>(null);
+  const [inspection, setInspection] = useState<StudioAppInspection | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<StudioTextKey | null>(null);
   const [retryRestore, setRetryRestore] = useState<StudioRestoreInput | null>(null);

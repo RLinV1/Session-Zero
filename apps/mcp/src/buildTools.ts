@@ -346,8 +346,10 @@ export function createStudioBuildMcpServer(deps: BuildToolDeps, token: string): 
     description: "Read an exact saved Studio revision, including an older or stale proposal, by its map key and revision ID.",
     inputSchema: z.object({ buildId: buildIdArg, mapKey: BuildKey, revisionId: z.uuid() }),
     annotations: READ,
-  }, ({ buildId, mapKey, revisionId }) => guarded("studio_get_revision", async () =>
-    success(revisionForModel(await json(correction(buildId, "GET", `/maps/${mapKey}/revisions/${revisionId}`)) as Record<string, unknown>))));
+  }, ({ buildId, mapKey, revisionId }) => guarded("studio_get_revision", async () => {
+    const payload = revisionForModel(await json(correction(buildId, "GET", `/maps/${mapKey}/revisions/${revisionId}`)) as Record<string, unknown>);
+    return { ...success(payload), structuredContent: payload };
+  }));
 
   SHARED_TOOLS.forEach(register);
   register(CHECK_TOOL);

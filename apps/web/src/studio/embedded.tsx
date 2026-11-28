@@ -1,5 +1,5 @@
 import { createRoot, type Root } from "react-dom/client";
-import { StudioSnapshot } from "@vtt/shared";
+import { StudioAppSnapshot } from "@vtt/shared";
 import { SceneStudio, type SceneStudioProps } from "./SceneStudio";
 import { studioOperationId } from "./StudioCorrectionWorkspace";
 
@@ -7,7 +7,7 @@ import { studioOperationId } from "./StudioCorrectionWorkspace";
 let root: Root | null = null;
 const surface = {
   newOperationId: studioOperationId,
-  validate(value: unknown) { return StudioSnapshot.parse(value); },
+  validate(value: unknown) { return StudioAppSnapshot.parse(value); },
   render(props: SceneStudioProps) {
     const element = document.getElementById("preparation");
     if (!element) throw new Error("Missing Studio surface");

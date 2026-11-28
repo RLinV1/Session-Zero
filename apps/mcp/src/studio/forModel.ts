@@ -8,13 +8,13 @@
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** A file's content hashes: the room server's cache and identity keys, not the model's. */
-const FILE_DIGESTS = ["originalSha256", "canonicalId", "previewHash"] as const;
+/** File metadata the model can omit because it reads canonical dimensions and oriented crops. */
+const OMITTED_FILE_FIELDS = ["originalSha256", "canonicalId", "previewHash", "orientation"] as const;
 /** A saved scene's digests: how the room server detects drift, never an input. */
 const SCENE_DIGESTS = ["binding", "materializedVersion", "sourceContentHash"] as const;
 
 const omit = (value: Json, keys: readonly string[]) => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
-const file = (value: unknown) => (isObject(value) ? omit(value, FILE_DIGESTS) : value);
+const file = (value: unknown) => (isObject(value) ? omit(value, OMITTED_FILE_FIELDS) : value);
 
 /** A saved scene revision without its digests and hashes. Its map, grid, encounter, creatures and object ids stay. */
 export function sceneForModel(scene: unknown): unknown {
