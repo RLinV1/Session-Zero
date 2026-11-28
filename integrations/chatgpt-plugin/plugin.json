@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "session-zero-studio",
+  "version": "1.0.0",
+  "description": "Prepare tabletop battle maps and encounters in your private Session Zero builds from ChatGPT: import map art, set the grid, walls, doors and terrain, place creatures, and correct a selected area of a scene.",
+  "author": {
+    "name": "Session Zero Dev Team",
+    "url": "https://sessionzero.codes"
+  },
+  "homepage": "https://sessionzero.codes",
+  "keywords": ["tabletop", "battle map", "encounter", "rpg", "game master"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Session Zero Studio",
+        "shortDescription": "Prepare tabletop battle maps",
+        "longDescription": "Session Zero Studio helps game masters prepare scenes for Session Zero, a browser virtual tabletop, from a ChatGPT conversation.\n\nWhat you can do:\n- Attach map and token art in the chat and import it into a build.\n- Propose the map's grid, and draw walls, doors, windows and Difficult or Blocked terrain.\n- Save creatures and characters, and place them in an encounter.\n- Open the Studio view to see the prepared scene, select an area, and ask for a correction to just that area. Earlier revisions can be restored.\n- Check the build for problems before you review it.\n\nWho it is for: game masters who run games on Session Zero and want help turning maps and notes into ready scenes.\n\nHow it works and its limits:\n- You need a Session Zero account and a build started on sessionzero.codes. When you connect, you choose which builds ChatGPT may work on, and you can disconnect at any time from the build's page.\n- ChatGPT works only in those private drafts. It cannot publish, delete builds, change your build's choices, or reach your library, rooms or other builds. You review and publish on the Session Zero website.\n- Grids, walls and terrain are saved only where your build's choices allow them. A proposed grid may wait for you to confirm it.\n- Rules and character sheets stay in the chat; only maps and token art are uploaded.",
+        "developerName": "Session Zero Dev Team",
+        "category": "Productivity",
+        "capabilities": [],
+        "websiteURL": "https://sessionzero.codes",
+        "supportURL": "https://sessionzero.codes/privacy#contact",
+        "privacyPolicyURL": "https://sessionzero.codes/privacy",
+        "termsOfServiceURL": "https://sessionzero.codes/terms",
+        "defaultPrompt": [
+          "Show my connected Session Zero builds",
+          "Import this map into my build, set its grid and draw the walls and doors",
+          "Open Studio for my build so I can check the scene"
+        ],
+        "brandColor": "#b3552d",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png"
+      }
+    }
+  }
+}
