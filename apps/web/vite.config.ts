@@ -50,6 +50,7 @@ export default defineConfig({
       "/.well-known/oauth-authorization-server": { target: server, changeOrigin: false },
       "/.well-known/oauth-protected-resource": { target: server, changeOrigin: false },
       "/.well-known/openid-configuration": { target: server, changeOrigin: false },
+      "/.well-known/openai-apps-challenge": { target: server, changeOrigin: false },
       // `npm run dev:mcp`, so the address the Share dialog shows also works in dev.
       "/mcp": { target: process.env.VTT_MCP ?? "http://127.0.0.1:3002" },
     },

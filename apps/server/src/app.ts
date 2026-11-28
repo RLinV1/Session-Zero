@@ -26,6 +26,7 @@ import { registerFeedbackRoutes } from "./http/feedback";
 import { registerStudioOAuth, studioAccessFromEnv, type StudioAccessConfig } from "./http/studioOAuth";
 import { registerRoutes } from "./http/routes";
 import { adminAccountIdsFromEnv, registerAdminStats } from "./http/adminStats";
+import { openaiAppsChallengeFromEnv, registerOpenAiAppsChallenge } from "./http/openaiAppsChallenge";
 import { attachAccount, requireSameOrigin } from "./identity/middleware";
 import { accountLimits, registerIdentityRoutes, type AccountLimits } from "./identity/routes";
 import { Sessions } from "./identity/sessions";
@@ -89,6 +90,8 @@ export interface AppOptions {
   /** Accounts that may read launch stats (ADR 0080). Defaults to `ADMIN_ACCOUNT_IDS`; empty means nobody. */
   adminAccountIds?: ReadonlySet<string>;
   adminEmail?: string;
+  /** OpenAI's domain-verification token for the Studio plugin. Defaults to `OPENAI_APPS_CHALLENGE_TOKEN`; null answers 404. */
+  openaiAppsChallengeToken?: string | null;
 }
 
 /**
@@ -140,6 +143,7 @@ export async function buildApp({
   verification = verificationFromEnv(),
   adminAccountIds = adminAccountIdsFromEnv(),
   adminEmail = process.env.ADMIN_EMAIL ?? "",
+  openaiAppsChallengeToken = openaiAppsChallengeFromEnv(),
 }: AppOptions): Promise<App> {
   const app = express();
   // Don't advertise Express (and its version range) on every response (security-hardening F-02).
@@ -306,6 +310,7 @@ export async function buildApp({
   registerAdminStats(app, { store, adminAccountIds, now });
   registerFeedbackRoutes(app, { store, limiter: limits.feedbackPerAddress, mailer: verification?.mailer ?? null, adminEmail: adminEmail.trim(), allowedOrigins: clientOrigin.split(",").map((o) => o.trim()), now });
   const studioAccess = registerStudioOAuth(app, { store, limits, studio, now });
+  registerOpenAiAppsChallenge(app, openaiAppsChallengeToken);
   const builds = registerBuildRoutes(app, { store, assets: internalAssets, uploadDir, limits, detection, pool, sessions, now, studio, media });
   const stopBuildSweep = setInterval(() => {
     void builds.sweepAbandoned();
