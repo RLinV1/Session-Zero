@@ -65,7 +65,8 @@ ro = `readOnlyHint`, destr = `destructiveHint`, open = `openWorldHint`. Every to
 | `save_map_setup` | false | **true** | false | Each part sent **replaces** that part (all lines, all terrain). `terrain: []` clears it. |
 | `save_encounter` | false | **true** | false | Saves an encounter by key. Saving again **overwrites** its tokens and placement. |
 
-`idempotentHint` is also set to `true` on the writes that take a retry-safe key or replace by key.
+`idempotentHint` (optional) is `true` on the Studio app writes and the correction tools, which take a
+retry-safe operation id or set a value outright. It is left unset on the `save_*` draft tools.
 `/mcp/build` (the build-pass family, not submitted) shares the same shared-tool annotations. It also has
 `upload_file` (additive) and `remove_draft_item` (destructive).
 
