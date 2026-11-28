@@ -4,13 +4,14 @@ import { unlink, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import sharp from "sharp";
+import { StudioCorrectionHistory, StudioInspection, StudioRevisionView, StudioSnapshot } from "@vtt/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryRoomStore } from "../../server/src/store/memoryRoomStore";
 import { startServer, type HttpAccount } from "../../server/test/helpers";
 import { TEST_ORIGIN, TEST_RESOURCE, connectStudio } from "../../server/test/studioFlow";
 import { STUDIO_TOOLS } from "../src/buildTools";
 import { startMcpServer } from "../src/app";
-import { AiClient, type RoomServer, type RunningMcp } from "./helpers";
+import { AiClient, type RoomServer, type RunningMcp, type ToolResult } from "./helpers";
 
 /**
  * `/mcp/studio`: the delegated Studio tools (FR-GM-26, ADR 0073, design D7). The bearer is checked
@@ -48,6 +49,12 @@ async function startBuild(account?: HttpAccount, name = "Hollow Coast") {
 
 const rawPost = (headers: Record<string, string>, body: unknown = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) =>
   fetch(studioUrl(), { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers }, body: JSON.stringify(body) });
+
+function expectResultCopies(result: ToolResult, expected: unknown) {
+  expect(result.isError, result.text).toBe(false);
+  expect(result.structuredContent).toEqual(expected);
+  expect(result.json).toEqual(expected);
+}
 
 describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
   it("asks an unauthenticated caller to connect, pointing at the protected-resource metadata", async () => {
@@ -138,16 +145,19 @@ describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
     expect(await room.store.listBuildItems(notTicked.id)).toEqual([]);
   });
 
-  it("submits a scoped correction and returns a saved stale revision through the actual MCP route", async () => {
+  it("returns a scoped correction, app views and dated revision history through MCP (FR-GM-26)", async () => {
     const { account, id } = await startBuild();
-    const fileId = randomUUID();
-    await writeFile(join(room.uploadDir, "fixture"), await sharp({ create: { width: 500, height: 500, channels: 3, background: "#5b785e" } }).png().toBuffer());
-    await room.store.addBuildFile({
-      id: fileId, buildId: id, kind: "map", objectKey: "fixture", url: "/uploads/fixture", originalName: "Synthetic map",
-      width: 500, height: 500, sizeBytes: 1, grid: null, board: null, sourceHash: null, detectionSourceHash: null,
-      detectionVersion: null, detectionError: null, detectionStatus: null, detectionAttempt: 0, detectionResult: null,
-      detectionUpdatedAt: null, publishedAssetId: null, createdAt: new Date().toISOString(),
-    }, { maps: 20, files: 100, bytes: 100000 });
+    const fileId = randomUUID(), artId = randomUUID();
+    const bytes = await sharp({ create: { width: 500, height: 500, channels: 3, background: "#5b785e" } }).png().toBuffer();
+    for (const [kind, fixtureId] of [["map", fileId], ["token", artId]] as const) {
+      await writeFile(join(room.uploadDir, kind), bytes);
+      await room.store.addBuildFile({
+        id: fixtureId, buildId: id, kind, objectKey: kind, url: `/uploads/${kind}`, originalName: `Synthetic ${kind}`,
+        width: 500, height: 500, sizeBytes: bytes.length, grid: null, board: null, sourceHash: null, detectionSourceHash: null,
+        detectionVersion: null, detectionError: null, detectionStatus: null, detectionAttempt: 0, detectionResult: null,
+        detectionUpdatedAt: null, publishedAssetId: null, createdAt: new Date().toISOString(),
+      }, { maps: 20, files: 100, bytes: 100000 });
+    }
     await account.json("PUT", `/api/builds/${id}/choices`, { aiGrid: false, aiWalls: true, aiTerrain: true });
     const { tokens } = await connectStudio(room.base, account, [id]);
     const ai = await connectAi(tokens.access_token);
@@ -161,18 +171,26 @@ describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
     await ai.call("save_map_setup", { buildId: id, mapKey: "chapel", lines: [
       { kind: "wall", from: { column: 0, row: 1 }, to: { column: 1, row: 1 } },
     ] });
-    const inspection = await account.json<{ inspectedVersion: string; objects: { id: string }[] }>("GET", path);
+    expect((await ai.call("save_creatures", { buildId: id, creatures: [{ key: "sentry", name: "Sentry", isPlayerCharacter: false, imageFileId: artId }] })).isError).toBe(false);
+    const encounter = await ai.call("save_encounter", { buildId: id, key: "watch", name: "Watch", mapKey: "chapel", tokens: [{ creatureKey: "sentry", square: { column: 5, row: 5 }, hidden: false }] });
+    expect(encounter.isError, encounter.text).toBe(false);
+    const target = { mapKey: "chapel", encounterKey: "watch" };
+    expect((await ai.call("studio_set_context", { buildId: id, context: { ...target, sourceFileId: fileId } })).isError).toBe(false);
+    const inspection = StudioInspection.parse(await account.json<unknown>("GET", `${path}?encounterKey=watch`));
+    expect(inspection.scene.source).toMatchObject({ originalSha256: null, orientation: null });
+    const { originalSha256: _originalSha256, orientation: _orientation, ...source } = inspection.scene.source!;
+    expectResultCopies(await ai.call("studio_inspect_correction", { buildId: id, ...target }), { ...inspection, scene: { ...inspection.scene, source, detection: null } });
     const viewId = randomUUID();
     const stage = await ai.call("studio_stage_chat_selection", { buildId: id, viewId, sequence: 1, draft: {
-      mapKey: "chapel", encounterKey: null, inspectedVersion: inspection.inspectedVersion,
+      ...target, inspectedVersion: inspection.inspectedVersion,
       selection: { region: { minX: 0, minY: 0, maxX: 100, maxY: 100 }, layers: ["geometry"],
         objectIds: Array.from({ length: 2550 }, () => inspection.objects[0]!.id), wholeObjectIds: [] },
     } });
     expect(stage.isError, stage.text).toBe(false);
     expect(stage.json).toMatchObject({ selectionId: expect.any(String), expiresAt: expect.any(String) });
-    const { inspectedVersion } = await account.json<{ inspectedVersion: string }>("GET", path);
+    const { inspectedVersion } = await account.json<{ inspectedVersion: string }>("GET", `${path}?encounterKey=watch`);
     const { requestId, baseRevisionId } = await account.json<{ requestId: string; baseRevisionId: string }>("POST", path + "/requests", {
-      encounterKey: null, inspectedVersion, operationId: randomUUID(), instruction: "Mark the entry as Difficult.",
+      encounterKey: target.encounterKey, inspectedVersion, operationId: randomUUID(), instruction: "Mark the entry as Difficult.",
       selection: { region: { minX: 0, minY: 0, maxX: 100, maxY: 100 }, layers: ["terrain"], objectIds: [], wholeObjectIds: [] },
     });
     const request = await ai.call("studio_get_correction_request", { buildId: id, requestId });
@@ -180,25 +198,53 @@ describe("the delegated Studio MCP route (FR-GM-26, ADR 0073)", () => {
     expect(request.images).toHaveLength(1);
     expect(request.images[0]!.mimeType).toBe("image/webp");
     expect(request.json.inspectionCrop).toEqual({ left: 0, top: 0, width: 200, height: 200 });
-    // No save time and no room-server digests or content hashes reach the model (FR-GM-26).
-    expect(request.json).not.toHaveProperty("at");
-    const scene = request.json.scene as Record<string, unknown>;
-    for (const key of ["binding", "materializedVersion", "sourceContentHash"]) expect(scene).not.toHaveProperty(key);
-    for (const key of ["originalSha256", "canonicalId", "previewHash"]) expect(scene.source).not.toHaveProperty(key);
-    expect(scene).toHaveProperty("ids");
-    expect(request.text).not.toMatch(/[0-9a-f]{64}/);
+    const expectModelScene = (copy: unknown, scene: string) => {
+      expect(copy).toHaveProperty(`${scene}.source`, expect.objectContaining({ id: fileId, width: 500, height: 500 }));
+      expect(copy).toHaveProperty(`${scene}.creatures.0.art`, expect.objectContaining({ id: artId, width: 500, height: 500 }));
+      expect(copy).toHaveProperty(`${scene}.ids.placements`, [expect.any(String)]);
+      for (const key of ["binding", "materializedVersion", "sourceContentHash", "creatures.0.hash"]) expect(copy).not.toHaveProperty(`${scene}.${key}`);
+      for (const key of ["originalSha256", "canonicalId", "previewHash", "orientation"]) {
+        expect(copy).not.toHaveProperty(`${scene}.source.${key}`);
+        expect(copy).not.toHaveProperty(`${scene}.creatures.0.art.${key}`);
+      }
+    };
+    expect(request.structuredContent).toEqual(request.json);
+    for (const copy of [request.json, request.structuredContent!]) {
+      expect(copy).not.toHaveProperty("at");
+      expectModelScene(copy, "scene");
+    }
     const args = { buildId: id, requestId, baseRevisionId, operations: [{ op: "terrain.paint", runs: [{ row: 0, start: 0, end: 0, kind: "difficult" }] }] };
     const applied = await ai.call("studio_submit_correction", { ...args, operationId: randomUUID() });
     expect(applied.json).toMatchObject({ status: "advanced", revisionId: expect.any(String) });
     const stale = await ai.call("studio_submit_correction", { ...args, operationId: randomUUID() });
     expect(stale).toMatchObject({ isError: true, json: { status: "stale", currentRevisionId: applied.json.revisionId, revisionId: expect.any(String) } });
     const reopened = await connectAi(tokens.access_token);
-    const read = await reopened.call("studio_get_revision", { buildId: id, mapKey: "chapel", revisionId: stale.json.revisionId });
-    expect(read.json).toMatchObject({ revision: { id: stale.json.revisionId, parentId: baseRevisionId } });
-    expect(read.json.revision).not.toHaveProperty("at");
-    expect(read.text).not.toMatch(/[0-9a-f]{64}/);
+    const revisionId = stale.json.revisionId;
+    const read = await reopened.call("studio_get_revision", { buildId: id, mapKey: target.mapKey, revisionId });
+    expect(read.structuredContent).toEqual(read.json);
+    for (const copy of [read.json, read.structuredContent]) {
+      expect(copy).toMatchObject({ revision: { id: revisionId, parentId: baseRevisionId } });
+      expect(copy).not.toHaveProperty("revision.at");
+      expectModelScene(copy, "revision.scene");
+    }
+    const fullView = StudioRevisionView.parse(await account.json<unknown>("GET", `${path}/revisions/${revisionId}/view`));
+    const { at, ...revision } = fullView.revision;
+    expect(at).toEqual(expect.any(String));
+    expectResultCopies(await reopened.call("studio_revision_view", { buildId: id, mapKey: target.mapKey, revisionId }), {
+      ...fullView, revision, scene: { ...fullView.scene, source, detection: null },
+    });
+    const { requests, ...history } = StudioCorrectionHistory.parse(await account.json<unknown>("GET", `${path}/revisions`));
+    expect(history.revisions).toContainEqual(expect.objectContaining({ id: revisionId, at }));
+    expectResultCopies(await reopened.call("studio_correction_history", { buildId: id, mapKey: target.mapKey }), {
+      ...history, requests: requests.map(({ at: _at, ...item }) => item),
+    });
+    const fullSnapshot = StudioSnapshot.parse(await account.json<unknown>("GET", `/api/builds/${id}/studio`));
+    expect(fullSnapshot.correctionHistoryVersion).toEqual(expect.any(String));
+    const snapshot = await reopened.call("studio_snapshot", { buildId: id });
+    expect(snapshot.structuredContent).toEqual(snapshot.json);
+    expect(snapshot.json).toMatchObject({ correctionHistoryVersion: fullSnapshot.correctionHistoryVersion, fingerprint: fullSnapshot.fingerprint });
 
-    await unlink(join(room.uploadDir, "fixture"));
+    await unlink(join(room.uploadDir, "map"));
     const recovered = await reopened.call("studio_get_correction_request", { buildId: id, requestId });
     expect(recovered.isError, recovered.text).toBe(false);
     expect(recovered.images).toHaveLength(0);

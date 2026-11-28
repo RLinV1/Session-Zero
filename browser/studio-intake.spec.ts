@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page, type APIRequestContext, type FrameLocator, type Locator } from "@playwright/test";
-import type { StudioCorrectionHistory, StudioSnapshot } from "@vtt/shared";
+import { StudioAppSnapshot, type StudioCorrectionHistory } from "@vtt/shared";
 
 test.use({trace:"off"});
 const ORIGIN="http://127.0.0.1:5189", MCP="http://127.0.0.1:3119/mcp/studio";
@@ -25,7 +25,8 @@ async function mount(page:Page,request:APIRequestContext,options:{empty?:boolean
     if(response.status()===401)return {result:{isError:true,content:[],_meta:{"sessionzero/error":{status:401,code:"access"}}}};
     return await response.json() as {result:Record<string,unknown>};
   };
-  const opened=await rpc("tools/call",{name:"studio_open",arguments:{buildId:session.build.id,...(options.empty?{}:{mapFiles:[descriptor()],tokenFiles:[descriptor("token")]})}});
+  const attachments = { map: descriptor("map"), token: descriptor("token") };
+  const opened=await rpc("tools/call",{name:"studio_open",arguments:{buildId:session.build.id,...(options.empty?{}:{mapFiles:[attachments.map],tokenFiles:[attachments.token]})}});
   const listed=await rpc("tools/list",{});const open=(listed.result.tools as {name:string;_meta:{ui:{resourceUri:string}}}[]).find((tool)=>tool.name==="studio_open")!;
   const resource=await rpc("resources/read",{uri:open._meta.ui.resourceUri});const html=(resource.result.contents as {text:string}[])[0]!.text;
   if (options.corrections) {
@@ -76,19 +77,46 @@ else if(message.id!==undefined)respond({});});
   const frame=page.frameLocator("iframe");await expect(frame.locator("#status")).toHaveAttribute("data-state","ready");
   const notify=async(result:Record<string,unknown>)=>page.locator("iframe").evaluate((element,result)=>{(element as HTMLIFrameElement).contentWindow!.postMessage({jsonrpc:"2.0",method:"ui/notifications/tool-result",params:result},"*");},result);
   const openOther=async()=>{if(!session.otherBuild)throw new Error("Missing second build fixture");const opened=await rpc("tools/call",{name:"studio_open",arguments:{buildId:session.otherBuild.id,mapFiles:[descriptor()]}});await notify(opened.result);await expect(frame.locator("#build")).toHaveText("Other context");await expect(frame.locator('[data-testid="studio-source-image"]')).toBeVisible();await expect(frame.locator("#status")).toHaveAttribute("data-state","ready");};
-  return {frame,session,rpc,notify,openOther,messages,setHandoff:(next:typeof handoff)=>{handoff=next;},polls:()=>polls,setToken:(next:string)=>{token=next;},setBridgeFailure:(failed:boolean)=>{bridgeFailure=failed;},reopen:async()=>{await page.locator("iframe").evaluate((el)=>{const iframe=el as HTMLIFrameElement;const content=iframe.srcdoc;iframe.srcdoc=content;});await expect(frame.locator("#status")).toHaveAttribute("data-state","ready");}};
+  return {frame,session,rpc,notify,openOther,messages,attachments,setHandoff:(next:typeof handoff)=>{handoff=next;},polls:()=>polls,setToken:(next:string)=>{token=next;},setBridgeFailure:(failed:boolean)=>{bridgeFailure=failed;},reopen:async()=>{await page.locator("iframe").evaluate((el)=>{const iframe=el as HTMLIFrameElement;const content=iframe.srcdoc;iframe.srcdoc=content;});await expect(frame.locator("#status")).toHaveAttribute("data-state","ready");}};
 }
 const noOverflow=(frame:FrameLocator)=>frame.locator("body").evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
-test("protected chat intake preserves original hashes, localized outcomes and the reopened source (FR-GM-26)",async({page,request},info)=>{
-  const {frame,session,rpc,reopen}=await mount(page,request);
+test("protected chat intake trims tool results and preserves owner originals, localized outcomes and the reopened source (FR-GM-26)",async({page,request},info)=>{
+  const {frame,session,rpc,reopen,notify,attachments}=await mount(page,request);
   await expect(frame.locator('[data-testid="studio-source-image"]')).toBeVisible();await expect(frame.locator('[data-testid="studio-source-image"]')).toHaveAttribute("href",/^data:image\/webp;base64,/);expect(await noOverflow(frame)).toBe(true);
   await expect(frame.locator("#owner")).toHaveText("Browser GM");await expect(frame.locator("#files li")).toHaveCount(2);
-  const snapshot=await rpc("tools/call",{name:"studio_snapshot",arguments:{buildId:session.build.id}});const data=snapshot.result.structuredContent as {files:{kind:string;originalSha256:string}[]};
+  const snapshot=await rpc("tools/call",{name:"studio_snapshot",arguments:{buildId:session.build.id}});
+  const text = snapshot.result.content as { type: string; text: string }[];
+  expect(JSON.parse(text[0]!.text)).toEqual(snapshot.result.structuredContent);
+  expect(text[0]!.text).not.toContain('"originalSha256"');
+  const data = StudioAppSnapshot.parse(snapshot.result.structuredContent);
   const expected=await (await request.get(`${ORIGIN.replace(":5189",":3109")}/_test/studio-fixtures`)).json() as {map:{sha256:string};token:{sha256:string}};
-  expect(data.files.find((f)=>f.kind==="map")!.originalSha256).toBe(expected.map.sha256);expect(data.files.find((f)=>f.kind==="token")!.originalSha256).toBe(expected.token.sha256);
+  for (const file of data.files) {
+    const original = await request.get(`${ORIGIN}/api/builds/${session.build.id}/files/${file.id}/media`);
+    expect(original.status()).toBe(200);
+    expect(createHash("sha256").update(await original.body()).digest("hex")).toBe(expected[file.kind].sha256);
+  }
   await expect(frame.locator("#outcomes small")).toHaveText(["Saved","Saved"]);
   await frame.locator("#language").selectOption("zh-TW");await expect(frame.locator("#outcomes small")).toHaveText(["已儲存","已儲存"]);await expect(frame.locator("#status")).toHaveAttribute("data-state","ready");
   await frame.locator("#language").selectOption("en");await expect(frame.locator("#outcomes small")).toHaveText(["Saved","Saved"]);
+  const last = data.intakeOutcomes.at(-1)!;
+  const retry = async (fileName: string) => {
+    const argument = last.kind === "map" ? "mapFiles" : "tokenFiles";
+    const { result } = await rpc("tools/call", { name: "studio_open", arguments: {
+      buildId: session.build.id, [argument]: [{ ...attachments[last.kind], file_name: fileName }],
+    } });
+    expect(result.isError).not.toBe(true);
+    // Wait for the refreshed view to finish even when the outcome list does not change.
+    await frame.locator("#status").evaluate((node) => node.setAttribute("data-state", "waiting-for-refresh"));
+    await notify(result);
+    await expect(frame.locator("#status")).toHaveAttribute("data-state", "ready");
+  };
+  const lastRow = frame.locator("#outcomes li").last();
+  await lastRow.evaluate((node) => node.setAttribute("data-original-row", "true"));
+  await retry(last.name);
+  await expect(lastRow).toHaveAttribute("data-original-row", "true");
+  await retry("Renamed synthetic attachment.png");
+  await expect(lastRow).toContainText("Renamed synthetic attachment.png");
+  await expect(lastRow).not.toHaveAttribute("data-original-row", "true");
   await reopen();await expect(frame.locator('[data-testid="studio-source-image"]')).toBeVisible();await frame.getByRole("button",{name:"Expand Studio"}).click();await expect.poll(()=>page.evaluate(()=>Boolean((window as unknown as {studioExpanded:boolean}).studioExpanded))).toBe(true);
   await page.screenshot({path:info.outputPath("studio-intake.png"),fullPage:true});
 });
@@ -175,7 +203,7 @@ async function preparedCorrection(session: Awaited<ReturnType<typeof mount>>, re
     expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
     return result.structuredContent;
   };
-  const snapshot = (await tool("studio_snapshot")).structuredContent as StudioSnapshot;
+  const snapshot = StudioAppSnapshot.parse((await tool("studio_snapshot")).structuredContent);
   const sourceFileId = snapshot.files.find((file) => file.kind === "map")!.id;
   const choices = await request.put(`${ORIGIN}/api/builds/${buildId}/choices`, { data: { aiGrid: false, aiWalls: true, aiTerrain: true } });
   expect(choices.ok()).toBe(true);

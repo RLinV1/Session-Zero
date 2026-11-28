@@ -3,6 +3,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { StudioAppSnapshot, StudioSnapshot } from "@vtt/shared";
 import { startServer } from "../../server/test/helpers";
 import { connectStudio, TEST_ORIGIN, bearer } from "../../server/test/studioFlow";
 import { LocalStudioMediaStore } from "../../server/src/store/studioMediaStore";
@@ -30,8 +31,30 @@ async function fixture() {
     return {response,body:await response.json() as {result?:{isError?:boolean;content?:{type:string;text?:string}[];structuredContent?:Record<string,unknown>;_meta?:Record<string,unknown>}}};
   };
   const call=(name:string,args:Record<string,unknown>,token?:string)=>rpc("tools/call",{name,arguments:args},token);
+  const checkSnapshot = async () => {
+    const reply = await fetch(`${room.base}/api/studio/builds/${build.id}/studio`, { headers: bearer(tokens.access_token) });
+    expect(reply.ok).toBe(true);
+    const full = StudioSnapshot.parse(await reply.json());
+    expect(full.scene.source).toMatchObject({ originalSha256: expect.any(String), orientation: expect.any(Number) });
+    expect(full.scene.detection?.attempt).toEqual(expect.any(Number));
+    expect(full.intakeOutcomes.length).toBeGreaterThan(0);
+    const { scene, files, outcomes, intakeOutcomes, ...rest } = full;
+    const { attempt: _attempt, ...detection } = scene.detection!;
+    const appFile = ({ originalSha256: _hash, orientation: _orientation, ...file }: StudioSnapshot["files"][number]) => file;
+    const expected = {
+      ...rest, websitePath: new URL(rest.websitePath, TEST_ORIGIN).href,
+      scene: { ...scene, source: appFile(scene.source!), detection }, files: files.map(appFile),
+      outcomes: outcomes.map(({ at: _at, ...outcome }) => outcome),
+      intakeOutcomes: intakeOutcomes.map(({ at: _at, id: _id, ...outcome }) => outcome),
+    };
+    const { body } = await call("studio_snapshot", { buildId: build.id });
+    expect(body.result?.isError).not.toBe(true);
+    expect(body.result?.structuredContent).toEqual(expected);
+    expect(JSON.parse(body.result!.content![0]!.text!)).toEqual(expected);
+    return StudioAppSnapshot.parse(body.result?.structuredContent);
+  };
   const descriptor=(id:string,suffix="good")=>({file_id:id,download_url:`https://sdmntpreastus3.oaiusercontent.com/${suffix}`,file_name:"Private art filename.png",mime_type:"image/png"});
-  return {room,mcp,owner,build,tokens,rpc,call,descriptor,bytes};
+  return {room,mcp,owner,build,tokens,rpc,call,checkSnapshot,descriptor,bytes};
 }
 describe("Studio connected intake and static UI (FR-GM-26, FR-GM-27)",()=>{
   it("opens attached originals with partial outcomes, exposes only ids/status, then recovers through app calls",async()=>{
@@ -39,9 +62,10 @@ describe("Studio connected intake and static UI (FR-GM-26, FR-GM-27)",()=>{
     expect(opened.response.status).toBe(200);expect(opened.response.headers.get("cache-control")).toBe("no-store");expect(opened.body.result!.isError).not.toBe(true);
     const data=opened.body.result!.structuredContent!;expect(data).toMatchObject({buildId:s.build.id,outcomes:[{status:"saved",kind:"map"},{status:"failed",code:"image"},{status:"saved",kind:"token"}]});
     const cached=JSON.stringify(opened.body);expect(cached).not.toContain("Private owner");expect(cached).not.toContain("Private build");expect(cached).not.toContain("Private art filename");expect(cached).not.toContain(s.tokens.access_token);expect(cached).not.toContain(s.bytes.toString("base64"));expect(cached).not.toContain("download_url");
-    const snapshot=(await s.call("studio_snapshot",{buildId:s.build.id})).body.result!.structuredContent!;
+    const snapshot=await s.checkSnapshot();
     expect(snapshot).toMatchObject({ownerName:"Private owner name",buildName:"Private build title"});expect(snapshot.files).toHaveLength(2);
-    const fileId=snapshot.sourceFileId as string;
+    expect(snapshot.intakeOutcomes.map(({ status }) => status).sort()).toEqual(["failed", "saved", "saved"]);
+    const fileId=snapshot.sourceFileId!;
     const image=await s.call("studio_get_media",{buildId:s.build.id,fileId});expect(image.body.result!.content).toEqual([]);expect(image.body.result!._meta).toHaveProperty("sessionzero/media");
     const reopened=await s.call("studio_open",{buildId:s.build.id});expect(reopened.body.result!.structuredContent).toMatchObject({buildId:s.build.id,outcomes:[]});
     expect(((await s.call("studio_snapshot",{buildId:s.build.id})).body.result!.structuredContent!).sourceFileId).toBe(fileId);
@@ -132,9 +156,10 @@ describe("Studio connected intake and static UI (FR-GM-26, FR-GM-27)",()=>{
     ] as const)expect((await s.call(name,{buildId:s.build.id,...args})).body.result!.isError,name).not.toBe(true);
     const context={sourceFileId:file.id,mapKey:"chapel",encounterKey:"watch"};
     expect((await s.call("studio_set_context",{buildId:s.build.id,context})).body.result!.structuredContent).toMatchObject({buildId:s.build.id,context});
-    const saved=(await s.call("studio_snapshot",{buildId:s.build.id})).body.result!.structuredContent!;
+    const saved=await s.checkSnapshot();
+    expect(saved.outcomes).toContainEqual(expect.objectContaining({ id: expect.any(String), operation: "setup", status: "saved" }));
     expect(saved).toMatchObject({context,scene:{gridStatus:"proposed",terrain:[{row:0,start:0,end:0,kind:"difficult"}],tokens:[{name:"East sentry",hidden:true,imageFileId:art.id,center:{x:75,y:15}}]}});
-    const walls=(saved.scene as {walls:unknown[]}).walls;expect(walls.length).toBe(3);
+    const walls=saved.scene.walls;expect(walls.length).toBe(3);
     expect(saved.websitePath).toBe(`${TEST_ORIGIN}/builds/${s.build.id}`);
     await s.owner.json("PUT",`/api/builds/${s.build.id}/choices`,{aiGrid:true,aiWalls:false,aiTerrain:true});
     expect((await s.call("save_map_setup",{buildId:s.build.id,mapKey:"chapel",lines:[],terrain:[]})).body.result!.isError).toBe(true);

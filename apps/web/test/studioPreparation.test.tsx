@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SceneStudio } from "../src/studio/SceneStudio";
 import { studioChanges } from "../src/studio/StudioDiff";
-import type { StudioRevisionView } from "@vtt/shared";
+import { StudioAppSnapshot, type StudioRevisionView, type StudioSnapshot } from "@vtt/shared";
 import { preparationFixture, STUDIO_ART_ID, STUDIO_MAP_ID } from "./studioPreparationFixture";
 import { stubMapEditorEnvironment } from "./mapEditorHarness";
 
@@ -108,5 +108,39 @@ describe("saved preparation shared renderer (FR-GM-27)", () => {
     expect(getByTestId("studio-map")).toBeTruthy();
     fireEvent.error(getByTestId("studio-source-image"));
     expect(getByText("The protected preview is unavailable. Retry the connection to load it.")).toBeTruthy();
+  });
+});
+
+describe("preparation outcome identity in the shared Studio renderer (FR-GM-26)", () => {
+  it.each([["full website", (value: StudioSnapshot) => value], ["trimmed app", StudioAppSnapshot.parse]] as const)("preserves rows and replaces the latest announcement on the %s surface", (_surface, project) => {
+    const full = preparationFixture();
+    const id = (index: number) => `44444444-4444-4444-8444-${String(index).padStart(12, "0")}`;
+    const outcome = { at: "2026-11-28T00:00:00Z", operation: "setup", status: "refused", code: "permission" } as const;
+    full.outcomes = Array.from({ length: 20 }, (_, index) => ({ ...outcome, id: id(index), targetKey: index >= 18 ? "chapel" : `map-${index}` }));
+    const snapshot = project(full);
+    // The same JSX also accepts the full HTTP value directly.
+    const props = { media, locale: "en", onContext: vi.fn() } as const;
+    const view = render(<SceneStudio {...props} snapshot={snapshot} />);
+    const rows = () => [...view.container.querySelectorAll(".studio-outcomes li")];
+    const latest = () => view.container.querySelector(".studio-last-result");
+    const before = rows(), priorStatus = latest();
+    expect(before).toHaveLength(20);
+    expect(before[0]!.textContent).toBe(before[1]!.textContent);
+    expect(before[0]!.textContent).toContain("chapel");
+    expect(before[2]!.textContent).toContain("map-17");
+    expect(before[19]!.textContent).toContain("map-0");
+    expect(priorStatus?.textContent).toBe(before[0]!.textContent);
+
+    const next = { ...full, outcomes: [...full.outcomes.slice(1), { ...outcome, id: id(20), targetKey: "chapel" }] };
+    view.rerender(<SceneStudio {...props} snapshot={project(next)} />);
+    const after = rows();
+    expect(after).toHaveLength(20);
+    expect(after[0]!.textContent).toBe(before[0]!.textContent);
+    expect(after[1]).toBe(before[0]);
+    expect(after[2]).toBe(before[1]);
+    expect(before[19]!.isConnected).toBe(false);
+    expect(latest()).not.toBe(priorStatus);
+    expect(priorStatus?.isConnected).toBe(false);
+    expect(latest()?.textContent).toBe(after[0]!.textContent);
   });
 });
