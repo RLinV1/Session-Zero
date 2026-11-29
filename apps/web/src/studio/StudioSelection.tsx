@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import {
   cellRect, distanceToSegment, studioObjectCoverage, studioTerrainCoverage,
-  type Point, type StudioEditLayer, type StudioInspection, type StudioRectangle, type StudioSelection, type StudioSelectionObject,
+  type Point, type StudioEditLayer, type StudioAppInspection, type StudioRectangle, type StudioSelection, type StudioSelectionObject,
 } from "@vtt/shared";
 import type { StudioMapInteraction } from "./StudioSceneMap";
 import { studioT, type StudioLocale } from "./text";
@@ -30,7 +30,7 @@ export function studioObjectLabel(locale: StudioLocale, object: StudioSelectionO
   return object.kind === "token" && object.label ? object.label : studioT(locale, `object.${object.kind}`);
 }
 
-export function useStudioSelection(inspection: StudioInspection | null, allowed: StudioEditLayer[], disabled: boolean, cancel: () => void) {
+export function useStudioSelection(inspection: StudioAppInspection | null, allowed: StudioEditLayer[], disabled: boolean, cancel: () => void) {
   const cellsId = useId().replace(/:/g, "");
   const [draft, setDraft] = useState<DraftSelection>(emptyDraft);
   const [cursor, setCursor] = useState<Point | null>(null);

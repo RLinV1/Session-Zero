@@ -21,8 +21,11 @@ export function StudioConnectPage() {
 
 type View =
   | { state: "loading" }
-  /** `back`: where the AI app asked to hear about a problem. Only ever followed by the person's click. */
-  | { state: "invalid"; error: string; back: string | null }
+  /**
+   * `back`: where the AI app asked to hear about a problem. Only ever followed by the person's click.
+   * `studioAddress`: set when the app asked for another address (invalid_target), to name the right one.
+   */
+  | { state: "invalid"; error: string; back: string | null; studioAddress: string | null }
   | { state: "ready"; request: StudioConsentRequest }
   | { state: "returning" };
 
@@ -43,8 +46,8 @@ function StudioConsent() {
       if (checked.ok) return setView({ state: "ready", request: checked.request });
       // Never sent on without a click: anyone can register an app, so its address isn't trusted
       // enough to turn this site into a silent redirect (RFC 9700 §4.11.2).
-      setView({ state: "invalid", error: checked.error, back: checked.redirectTo });
-    }, () => live && setView({ state: "invalid", error: t("studio.connect.failed"), back: null }));
+      setView({ state: "invalid", error: checked.error, back: checked.redirectTo, studioAddress: checked.reason === "invalid_target" ? checked.studioAddress : null });
+    }, () => live && setView({ state: "invalid", error: t("studio.connect.failed"), back: null, studioAddress: null }));
     return () => {
       live = false;
     };
@@ -73,12 +76,29 @@ function StudioConsent() {
   if (view.state === "loading") return <EntryPage><p role="status">{t("common.loading")}</p></EntryPage>;
   if (view.state === "returning") return <EntryPage><p role="status">{t("studio.connect.returning")}</p></EntryPage>;
   if (view.state === "invalid") {
+    const backHost = view.back ? new URL(view.back).host : null;
     return (
       <EntryPage>
-        <div className="card">
-          <h1>{t("studio.connect.invalidTitle")}</h1>
-          <p role="alert" className="error">{view.error}</p>
-          {view.back && <a href={view.back} rel="noreferrer">{t("studio.connect.goBack", { host: new URL(view.back).host })}</a>}
+        <div className="card studio-connect">
+          {view.studioAddress ? (
+            <>
+              <h1>{t("studio.connect.wrongAddressTitle")}</h1>
+              <p role="alert" className="error">{t("studio.connect.wrongAddress")}</p>
+              <p>{t("studio.connect.studioAddressIs")} <code className="studio-connect-address">{view.studioAddress}</code></p>
+              <p>{t("studio.connect.wrongAddressFix")}</p>
+            </>
+          ) : (
+            <>
+              <h1>{t("studio.connect.invalidTitle")}</h1>
+              <p role="alert" className="error">{view.error}</p>
+            </>
+          )}
+          {view.back && backHost && (
+            <>
+              <p className="muted">{t("studio.connect.goBackExplains", { host: backHost })}</p>
+              <a className="cta studio-connect-back" href={view.back} rel="noreferrer">{t("studio.connect.goBack", { host: backHost })}</a>
+            </>
+          )}
         </div>
       </EntryPage>
     );

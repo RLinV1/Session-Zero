@@ -1,4 +1,4 @@
-import { studioTerrainCoverage, type StudioInspection, type StudioSelection } from "@vtt/shared";
+import { studioTerrainCoverage, type StudioAppInspection, type StudioSelection } from "@vtt/shared";
 
 /**
  * What the AI reads about the user's current selection, attached with its reference to the next
@@ -18,7 +18,7 @@ export interface ChatSelectionDetails {
 
 const layerNames = { geometry: "walls and openings", terrain: "terrain", placements: "creature placements" } as const;
 
-export function chatSelectionDetails(inspection: StudioInspection, selection: StudioSelection, map: string, mapKey: string,
+export function chatSelectionDetails(inspection: StudioAppInspection, selection: StudioSelection, map: string, mapKey: string,
   encounterKey: string | null): ChatSelectionDetails {
   const grid = inspection.scene.grid;
   const coverage = grid ? studioTerrainCoverage(selection.region, grid) : null;

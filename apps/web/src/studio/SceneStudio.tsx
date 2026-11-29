@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { type StudioContext, type StudioSnapshot } from "@vtt/shared";
+import { type StudioContext, type StudioAppSnapshot } from "@vtt/shared";
 import { StudioSceneMap } from "./StudioSceneMap";
 import { StudioCorrectionWorkspace, type StudioAuthoringClient } from "./StudioCorrectionWorkspace";
 import { studioT, type StudioLocale, type StudioTextKey } from "./text";
 import "./SceneStudio.css";
 
 export interface SceneStudioProps {
-  snapshot: StudioSnapshot;
+  snapshot: StudioAppSnapshot;
   media: Readonly<Record<string, string>>;
   locale: StudioLocale;
   onContext: (context: StudioContext) => Promise<void>;

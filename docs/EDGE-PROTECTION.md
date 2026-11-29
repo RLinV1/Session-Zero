@@ -179,6 +179,9 @@ the instance and deletes its data volumes (`DEPLOYMENT.md` §4).
    public IPv6 on the VM (the Terraform VMs have none), because Docker's IPv6 proxy can make clients look private.
 8. Optional, the plan's one [rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/): URI Path
    starts with `/socket.io/`, by IP, 100 requests per 10 s, block for 10 s. Leave Bot Fight Mode off.
+   AI hosts call `/mcp/*`, `/.well-known/*` and `/api/oauth/*` from their own servers with no browser, so no rule may
+   challenge those paths. OpenAI's domain check fetches `/.well-known/openai-apps-challenge` and needs the origin's
+   exact plain-text body, so don't add a cache or transform rule there either.
 
 Also expected: [Cloudflare restarts end WebSockets](https://developers.cloudflare.com/network/websockets/) now and then,
 and the client reconnects (FR-PL-05). The Free plan's 100 MB upload limit is above the app's largest (40 MB).

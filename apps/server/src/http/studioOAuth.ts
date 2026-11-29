@@ -313,13 +313,14 @@ export function registerStudioOAuth(app: Express, deps: Deps) {
       for (const [name, value] of Object.entries({ ...fields, ...(params.state !== undefined ? { state: params.state } : {}), iss: issuer })) url.searchParams.set(name, value);
       return url.toString();
     };
-    if (params.response_type !== "code") return { redirect: back({ error: "unsupported_response_type" }) };
+    if (params.response_type !== "code") return { redirect: back({ error: "unsupported_response_type" }), reason: "unsupported_response_type" };
     if (params.code_challenge_method !== "S256" || !PkceValue.safeParse(params.code_challenge).success) {
-      return { redirect: back({ error: "invalid_request", error_description: "PKCE with S256 is required." }) };
+      return { redirect: back({ error: "invalid_request", error_description: "PKCE with S256 is required." }), reason: "invalid_request" };
     }
     const scopes = (params.scope ?? STUDIO_SCOPE).split(" ").filter(Boolean);
-    if (scopes.some((s) => s !== STUDIO_SCOPE)) return { redirect: back({ error: "invalid_scope" }) };
-    if (params.resource !== undefined && params.resource !== resource) return { redirect: back({ error: "invalid_target" }) };
+    if (scopes.some((s) => s !== STUDIO_SCOPE)) return { redirect: back({ error: "invalid_scope" }), reason: "invalid_scope" };
+    // Usually an AI app added another address, such as /mcp/build, and fell back to this server's metadata.
+    if (params.resource !== undefined && params.resource !== resource) return { redirect: back({ error: "invalid_target" }), reason: "invalid_target" };
     return { client, params, back };
   }
 
@@ -327,7 +328,8 @@ export function registerStudioOAuth(app: Express, deps: Deps) {
     void (async () => {
       const checked = await checkRequest(req.query);
       if ("fatal" in checked) return void res.status(400).json({ error: STUDIO_TEXT.requestInvalid, code: "invalid_request" });
-      if ("redirect" in checked) return void res.status(400).json({ error: STUDIO_TEXT.requestInvalid, code: "redirect", redirectTo: checked.redirect });
+      // The page says why and offers the way back; Studio's address lets it name the one to connect instead.
+      if ("redirect" in checked) return void res.status(400).json({ error: STUDIO_TEXT.requestInvalid, code: "redirect", redirectTo: checked.redirect, reason: checked.reason, studioAddress: resource });
       const account = requireAccount(res);
       if (!account) return;
       const builds = (await store.listBuilds(account.user.ownerId)).filter((b) => b.status === "open");

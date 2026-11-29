@@ -1,4 +1,4 @@
-import { cellRect, terrainCells, type Point, type StudioRectangle, type StudioRevisionView, type StudioSelectionObject, type TerrainKind } from "@vtt/shared";
+import { cellRect, terrainCells, type Point, type StudioRectangle, type StudioAppRevisionView, type StudioSelectionObject, type TerrainKind } from "@vtt/shared";
 import { ObjectOutline, objectCenter, studioObjectLabel } from "./StudioSelection";
 import { studioT, type StudioLocale } from "./text";
 
@@ -26,7 +26,7 @@ function extent(a: StudioRectangle | null, b: StudioRectangle | null): StudioRec
 
 const positionChanged = (a: StudioSelectionObject, b: StudioSelectionObject) => JSON.stringify(a.segment ?? a.bounds) !== JSON.stringify(b.segment ?? b.bounds);
 
-export function studioChanges(base: StudioRevisionView, result: StudioRevisionView, locale: StudioLocale): StudioChange[] {
+export function studioChanges(base: StudioAppRevisionView, result: StudioAppRevisionView, locale: StudioLocale): StudioChange[] {
   const old = new Map(base.objects.map((o) => [o.id, o]));
   const next = new Map(result.objects.map((o) => [o.id, o]));
   const t = (key: Parameters<typeof studioT>[1], params?: Record<string, string | number>) => studioT(locale, key, params);

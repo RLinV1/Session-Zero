@@ -74,7 +74,7 @@ export const policy = {
   "privacy.ai.vendor":
     "Whatever the AI reads, such as the board, the map with fog painted on, names, chat and rolls, or the build's files, goes to the company that runs your AI app. That company handles it under its own terms and privacy policy, not ours.",
   "privacy.ai.studio":
-    "In Studio, the AI app sees the scene you are working on and the area you select. To make a correction, it receives a cropped image of that area of your map, which its company may keep.",
+    "In Studio, the AI app sees the scene you are working on and the area you select. To make a correction, it receives a cropped image of that area of your map, which its company may keep. It also receives your display name and the names of the builds you connect, so it can tell you whose builds it is working on.",
   "privacy.ai.seat":
     "An AI seat is a player seat. It never gets what players can't see, and the MCP server refuses a GM's seat.",
   "privacy.ai.build":

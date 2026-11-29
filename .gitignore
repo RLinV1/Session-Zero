@@ -33,3 +33,6 @@ graphify-out/
 
 # Local screenshots, logs and scratch files from QA runs.
 /output/
+
+# The zipped ChatGPT plugin package; rebuild it with npm run package:chatgpt-plugin.
+/integrations/chatgpt-plugin/dist/

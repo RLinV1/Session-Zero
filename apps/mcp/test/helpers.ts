@@ -10,6 +10,7 @@ export interface ToolResult {
   text: string;
   /** The parsed result, when the tool returned JSON. */
   json: Record<string, unknown>;
+  structuredContent?: Record<string, unknown>;
   images: { data: string; mimeType: string }[];
 }
 
@@ -40,6 +41,7 @@ export class AiClient {
     const result = (await this.client.callTool({ name, arguments: args }, { timeout: 60_000, ...options })) as {
       isError?: boolean;
       content: { type: string; text?: string; data?: string; mimeType?: string }[];
+      structuredContent?: Record<string, unknown>;
     };
     const text = result.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
     let json: Record<string, unknown> = {};
@@ -49,7 +51,7 @@ export class AiClient {
       /* A plain message, such as a tool error. */
     }
     const images = result.content.filter((c) => c.type === "image").map((c) => ({ data: c.data ?? "", mimeType: c.mimeType ?? "" }));
-    return { isError: result.isError === true, text, json, images };
+    return { isError: result.isError === true, text, json, images, structuredContent: result.structuredContent };
   }
 
   close() {

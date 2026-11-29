@@ -20,6 +20,7 @@
     "dev:mcp": "npm run dev --workspace=@vtt/mcp",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
+    "package:chatgpt-plugin": "node scripts/package-chatgpt-plugin.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.browser.json",
     "test": "npm run test --workspaces --if-present && npm run test:bench --workspace=@vtt/server",
     "start": "npm run start --workspace=@vtt/server",

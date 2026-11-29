@@ -1,7 +1,8 @@
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { ResourceNotFoundError, ResourceTemplate, type McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { BuildKey, StudioChatSelectionReference, StudioChatSelectionUpdate, StudioContext, StudioCorrectionHistory, StudioCorrectionInput, StudioCorrectionReceipt, StudioInspection, StudioRestoreInput, StudioRevisionView, StudioSnapshot } from "@vtt/shared";
+import { BuildKey, StudioAppInspection, StudioAppRevisionView, StudioAppSnapshot, StudioChatSelectionReference, StudioChatSelectionUpdate, StudioContext, StudioCorrectionHistory, StudioCorrectionInput, StudioCorrectionReceipt, StudioInspection, StudioRestoreInput, StudioRevisionView, StudioSnapshot } from "@vtt/shared";
+import { ADDITIVE_WRITE, READ, REPLACING_WRITE } from "../annotations";
 import { studioView } from "./view";
 import { studioIntake } from "../../../web/src/i18n/en/studioIntake";
 import { studioIntakeZhTW } from "../../../web/src/i18n/zh-TW/studioIntake";
@@ -91,7 +92,9 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
     title: "Open Scene Studio",
     description: "Open this connected build's Studio whenever the user asks to see or reopen it, including before preparation. Pass originals attached in the ChatGPT chat in mapFiles/tokenFiles to import them. Report each failed file using its message. The owner can also upload originals on the Session Zero website at /builds/{buildId} after sign-in. The already-open view loads saved grid, geometry, terrain and placements as tool writes arrive. Use context or studio_set_context to explicitly select an existing map and its encounter; selection never redirects writes. Rules and sheets stay in chat. Reopening does not create a build. Use fullscreen to return to the view.",
     inputSchema: z.object({ buildId: z.uuid(), mapFiles: z.array(File).max(5).optional(), tokenFiles: z.array(File).max(5).optional(), context: StudioContext.optional(), locale: Locale }).refine((args) => (args.mapFiles?.length ?? 0) + (args.tokenFiles?.length ?? 0) <= 5),
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    // Not open-world: it downloads only files the user attached in this chat, from the host's own file
+    // servers, into the user's private build. Choosing the shown map is view state and replaces no draft.
+    annotations: { ...ADDITIVE_WRITE, idempotentHint: true },
     _meta: { ui: { resourceUri: studioView.uri, visibility: ["model"] }, "openai/outputTemplate": studioView.uri, "openai/fileParams": ["mapFiles", "tokenFiles"], securitySchemes },
   }, async ({ buildId, mapFiles, tokenFiles, context, locale }) => guarded(locale, async () => {
     await snapshot(buildId, locale);
@@ -102,23 +105,23 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
       if (map?.status === "saved") await send(buildId, "POST", "/binding", { fileId: map.fileId }, locale);
       if (context) await send(buildId, "POST", "/studio/context", context, locale);
       await snapshot(buildId, locale);
-    } catch (e) { if (e instanceof StudioHttpError) e.partial = { buildId, bindingVersion: 1, outcomes }; throw e; }
-    const payload = { buildId, bindingVersion: 1, outcomes };
+    } catch (e) { if (e instanceof StudioHttpError) e.partial = { buildId, outcomes }; throw e; }
+    const payload = { buildId, outcomes };
     return text(payload, { ...payload, outcomes: outcomes.map(({ code: _code, ...outcome }) => outcome) });
   }));
   registerAppTool(server, "studio_snapshot", {
     title: "Read saved Studio preparation", description: "Load saved identity, explicit map/encounter context, prepared layers, detector state and actual preparation outcomes for this view. Identifiers are not credentials.",
-    inputSchema: z.object({ buildId: z.uuid(), locale: Locale }), annotations: { readOnlyHint: true, openWorldHint: false }, _meta: appOnly,
-  }, async ({ buildId, locale }) => guarded(locale, async () => text(await snapshot(buildId, locale))));
+    inputSchema: z.object({ buildId: z.uuid(), locale: Locale }), annotations: READ, _meta: appOnly,
+  }, async ({ buildId, locale }) => guarded(locale, async () => text(StudioAppSnapshot.parse(await snapshot(buildId, locale)))));
   registerAppTool(server, "studio_bind_file", {
     title: "Show a saved source map", description: "Choose a map file for display in this build; it does not edit a draft map or an encounter.",
-    inputSchema: z.object({ buildId: z.uuid(), fileId: z.uuid(), locale: Locale }), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, _meta: appOnly,
+    inputSchema: z.object({ buildId: z.uuid(), fileId: z.uuid(), locale: Locale }), annotations: { ...ADDITIVE_WRITE, idempotentHint: true }, _meta: appOnly,
   }, async ({ buildId, fileId, locale }) => guarded(locale, async () => { await send(buildId, "POST", "/binding", { fileId }, locale); return text({ buildId, fileId }); }));
   registerAppTool(server, "studio_set_context", {
     title: "Show a saved map and encounter",
     description: "Select the exact saved source/map/encounter to display in an already-open Studio. Call after save_map and save_encounter so the user sees the prepared scene. Read get_build for keys and file ids. Use null map/encounter for a raw source, and null encounter to inspect only its map. All selected items must belong to this build; map source and encounter map must match. Does not edit or retarget any draft, confirm a grid, change owner permissions, or publish.",
     inputSchema: z.object({ buildId: z.uuid(), context: StudioContext, locale: Locale }),
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { ...ADDITIVE_WRITE, idempotentHint: true },
     _meta: { ui: { visibility: ["model", "app"] }, "openai/widgetAccessible": true, securitySchemes },
   }, async ({ buildId, context, locale }) => guarded(locale, async () => {
     await send(buildId, "POST", "/studio/context", context, locale);
@@ -126,7 +129,7 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
   }));
   registerAppTool(server, "studio_get_media", {
     title: "Load a protected preview", description: "Return authorized preview bytes to the view through this app-initiated request. No public image URL is returned.",
-    inputSchema: z.object({ buildId: z.uuid(), fileId: z.uuid(), privacy: z.enum(["private", "legacy-public"]).optional(), locale: Locale }), annotations: { readOnlyHint: true, openWorldHint: false }, _meta: appOnly,
+    inputSchema: z.object({ buildId: z.uuid(), fileId: z.uuid(), privacy: z.enum(["private", "legacy-public"]).optional(), locale: Locale }), annotations: READ, _meta: appOnly,
   }, async ({ buildId, fileId, privacy, locale }) => guarded(locale, async () => {
     // A routing hint avoids a redundant snapshot for a view that just read one. It confers no
     // authority: both target routes authorize the build/file and recheck access after reading.
@@ -147,35 +150,42 @@ export function registerStudioTools(server: McpServer, deps: StudioToolsDeps) {
   const mapArgs = z.object({ buildId: z.uuid(), mapKey: BuildKey, locale: Locale });
   const authoring = async (buildId: string, mapKey: string, method: string, path: string, locale?: string, body?: unknown) =>
     (await send(buildId, method, `/authoring/maps/${encodeURIComponent(mapKey)}${path}`, body, locale)).json() as Promise<unknown>;
-  const readOnly = { readOnlyHint: true, openWorldHint: false };
-  const privateWrite = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   registerAppTool(server, "studio_inspect_correction", {
     title: "Inspect a saved scene", description: "Load the exact saved scene, its inspection version and editable object extents.",
-    inputSchema: mapArgs.extend({ encounterKey: BuildKey.nullable() }), annotations: readOnly, _meta: appOnly,
-  }, ({ buildId, mapKey, encounterKey, locale }) => guarded(locale, async () => text(StudioInspection.parse(
-    await authoring(buildId, mapKey, "GET", encounterKey === null ? "" : `?encounterKey=${encodeURIComponent(encounterKey)}`, locale)))));
+    inputSchema: mapArgs.extend({ encounterKey: BuildKey.nullable() }), annotations: READ, _meta: appOnly,
+  }, ({ buildId, mapKey, encounterKey, locale }) => guarded(locale, async () => {
+    const inspection = StudioInspection.parse(await authoring(buildId, mapKey, "GET", encounterKey === null ? "" : `?encounterKey=${encodeURIComponent(encounterKey)}`, locale));
+    return text(StudioAppInspection.parse(inspection));
+  }));
   registerAppTool(server, "studio_correction_history", {
     title: "Load correction history", description: "Read saved requests and revision headers for this scene.",
-    inputSchema: mapArgs, annotations: readOnly, _meta: appOnly,
-  }, ({ buildId, mapKey, locale }) => guarded(locale, async () => text(StudioCorrectionHistory.parse(await authoring(buildId, mapKey, "GET", "/revisions", locale)))));
+    inputSchema: mapArgs, annotations: READ, _meta: appOnly,
+  }, ({ buildId, mapKey, locale }) => guarded(locale, async () => {
+    const history = StudioCorrectionHistory.parse(await authoring(buildId, mapKey, "GET", "/revisions", locale));
+    // A request's save time is the owner's history, not the view's: the view dates revisions only.
+    return text({ ...history, requests: history.requests.map(({ at: _at, ...request }) => request) });
+  }));
   registerAppTool(server, "studio_revision_view", {
     title: "Show a saved revision", description: "Read the display projection of one exact revision for comparison.",
-    inputSchema: mapArgs.extend({ revisionId: z.uuid() }), annotations: readOnly, _meta: appOnly,
-  }, ({ buildId, mapKey, revisionId, locale }) => guarded(locale, async () => text(StudioRevisionView.parse(await authoring(buildId, mapKey, "GET", `/revisions/${revisionId}/view`, locale)))));
-  // Read-only to the host on purpose: it changes no build content, only this view's expiring selection note, like widget
-  // state. ChatGPT silently drops write tools a view calls without a click, and this call follows every drag. The server
-  // still checks the grant and bounds every edit to the saved selection.
+    inputSchema: mapArgs.extend({ revisionId: z.uuid() }), annotations: READ, _meta: appOnly,
+  }, ({ buildId, mapKey, revisionId, locale }) => guarded(locale, async () => {
+    const revision = StudioRevisionView.parse(await authoring(buildId, mapKey, "GET", `/revisions/${revisionId}/view`, locale));
+    return text(StudioAppRevisionView.parse(revision));
+  }));
+  // Saves an expiring selection row and replaces or clears the previous one, so it is a destructive write by the
+  // directory's rules, though it never changes build content (design D15 amendment, 2026-11-28). The server still
+  // checks the grant and bounds every edit to the saved selection.
   registerAppTool(server, "studio_stage_chat_selection", {
     title: "Attach a Studio selection", description: "Replace or clear this view's temporary correction scope.",
-    inputSchema: StudioChatSelectionUpdate.extend({ buildId: z.uuid(), locale: Locale }), annotations: readOnly, _meta: appOnly,
+    inputSchema: StudioChatSelectionUpdate.extend({ buildId: z.uuid(), locale: Locale }), annotations: { ...REPLACING_WRITE, idempotentHint: true }, _meta: appOnly,
   }, ({ buildId, locale, ...update }) => guarded(locale, async () => text(StudioChatSelectionReference.parse(
     await (await send(buildId, "POST", "/authoring/chat-selections", update, locale)).json()))));
   registerAppTool(server, "studio_create_correction_request", {
     title: "Save correction request", description: "Save the user's explicit instruction and scope against the inspected scene.",
-    inputSchema: StudioCorrectionInput.extend(mapArgs.shape), annotations: privateWrite, _meta: appOnly,
+    inputSchema: StudioCorrectionInput.extend(mapArgs.shape), annotations: { ...ADDITIVE_WRITE, idempotentHint: true }, _meta: appOnly,
   }, ({ buildId, mapKey, locale, ...input }) => guarded(locale, async () => text(StudioCorrectionReceipt.parse(await authoring(buildId, mapKey, "POST", "/requests", locale, input)))));
   registerAppTool(server, "studio_restore_revision", {
     title: "Restore a private revision", description: "Restore a saved candidate as a new private revision, with an expected current revision.",
-    inputSchema: StudioRestoreInput.extend(mapArgs.shape), annotations: privateWrite, _meta: appOnly,
+    inputSchema: StudioRestoreInput.extend(mapArgs.shape), annotations: { ...REPLACING_WRITE, idempotentHint: true }, _meta: appOnly,
   }, ({ buildId, mapKey, locale, ...input }) => guarded(locale, async () => text(result(await authoring(buildId, mapKey, "POST", "/restore", locale, input)))));
 }

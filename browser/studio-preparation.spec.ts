@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
-import type { StudioSnapshot } from "@vtt/shared";
+import { StudioAppScene, StudioAppSnapshot, StudioSnapshot } from "@vtt/shared";
 
 test.use({ trace: "off" });
 // The view keeps polling through the host bridge; a poll still in flight when a test ends is not a failure.
@@ -38,7 +38,7 @@ async function mount(page: Page, request: APIRequestContext) {
     return body.result;
   };
   const tool = (name: string, args: Record<string, unknown> = {}) => rpc("tools/call", { name, arguments: { buildId: build.id, ...args } });
-  const snapshot = async () => (await tool("studio_snapshot")).structuredContent as unknown as StudioSnapshot;
+  const snapshot = async () => StudioAppSnapshot.parse((await tool("studio_snapshot")).structuredContent);
   const opened = await tool("studio_open", { mapFiles: [descriptor("map")], tokenFiles: [descriptor("token")] });
   const listed = await rpc("tools/list", {});
   const openTool = ((listed as unknown as { tools: { name: string; _meta: { ui: { resourceUri: string } } }[] }).tools).find((entry) => entry.name === "studio_open")!;
@@ -101,8 +101,10 @@ test("actual saved tools update an open Studio with the native scene (FR-GM-27)"
   await expect(session.frame.locator('[data-hidden="true"]')).toHaveCount(1);
   await expect(session.frame.locator('[data-layer="terrain"]')).toBeVisible();
   const embedded = await session.snapshot();
-  const native = await (await request.get(`${ORIGIN}/api/builds/${session.build.id}/studio`)).json() as StudioSnapshot;
-  expect(native.scene).toEqual(embedded.scene);
+  const native = StudioSnapshot.parse(await (await request.get(`${ORIGIN}/api/builds/${session.build.id}/studio`)).json());
+  expect(native.scene.source?.originalSha256).toEqual(expect.any(String));
+  expect(native.scene.detection?.attempt).toEqual(expect.any(Number));
+  expect(embedded.scene).toEqual(StudioAppScene.parse(native.scene));
   await page.screenshot({ path: info.outputPath("saved-preparation.png"), fullPage: true });
   await info.attach("local saved-write measurements", { body: JSON.stringify({ latencyMs: latency, refreshIntervalMs: embedded.refreshIntervalMs, calls: session.calls.map((call) => call.name) }), contentType: "application/json" });
 });
@@ -253,9 +255,15 @@ test("a historical Studio handoff pins the website review before publishing to a
     requestId, baseRevisionId, operationId: randomUUID(), operations: [{ op: "line.update", id: gate.id, line: { ...lines[1], state: "open" } }],
   });
   expect(advanced.isError, JSON.stringify(advanced.content)).not.toBe(true);
-  const revisionId = advanced.structuredContent?.revisionId;
-  expect(revisionId).toBeTruthy();
-  await expect(handoff).toHaveAttribute("href", new RegExp(String(revisionId)));
+  const revisionId = String(advanced.structuredContent?.revisionId ?? "");
+  expect(revisionId).toMatch(/^[a-f0-9-]{36}$/);
+  await expect(handoff).toHaveAttribute("href", new RegExp(revisionId));
+  await session.frame.getByLabel("Saved revisions").selectOption(revisionId);
+  await session.frame.getByRole("button", { name: "Before", exact: true }).click();
+  await expect(session.frame.locator('[data-kind="door"][data-portal-state="closed"]')).toHaveCount(1);
+  await expect(handoff).toHaveAttribute("href", new RegExp(baseRevisionId));
+  await session.frame.getByRole("button", { name: "After", exact: true }).click();
+  await expect(session.frame.locator('[data-kind="door"][data-portal-state="open"]')).toHaveCount(1);
 
   await page.goto(oldUrl);
   const dialog = page.getByRole("dialog", { name: "Publish draft" });

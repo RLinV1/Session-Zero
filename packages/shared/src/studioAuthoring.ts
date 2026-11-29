@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BuildKey, DraftLine, DraftMark, DraftOpening, DraftSquare } from "./build";
 import { Point, segmentCrossesRect, type GridSpec } from "./geometry";
-import { StudioScene } from "./studio";
+import { StudioAppScene, StudioScene } from "./studio";
 import { MAX_TERRAIN_CELLS, PaintRun, type Rect } from "./terrain";
 
 const id = z.uuid();
@@ -72,6 +72,13 @@ export const StudioRevisionHeader = z.object({
 export type StudioRevisionHeader = z.infer<typeof StudioRevisionHeader>;
 export const StudioRevisionView = z.object({ target: StudioTarget, revision: StudioRevisionHeader, scene: StudioScene, objects: z.array(StudioSelectionObject) });
 export type StudioRevisionView = z.infer<typeof StudioRevisionView>;
+
+export const StudioAppInspection = StudioInspection.extend({ scene: StudioAppScene });
+export type StudioAppInspection = z.infer<typeof StudioAppInspection>;
+export const StudioAppRevisionView = StudioRevisionView.extend({
+  scene: StudioAppScene, revision: StudioRevisionHeader.omit({ at: true }),
+});
+export type StudioAppRevisionView = z.infer<typeof StudioAppRevisionView>;
 
 export const StudioCorrectionActivity = z.object({
   observed: z.boolean(),

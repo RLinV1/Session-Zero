@@ -95,6 +95,17 @@ describe("the build tools (FR-GM-26)", () => {
     expect(json).toMatchObject({ build: { id, name: "Hollow Coast" }, ownerName: "Vincent" });
   });
 
+  it("leaves the owner page's edit times and library ids out of what the AI reads (FR-GM-26)", async () => {
+    const { pass } = await startBuild("Vincent");
+    expect((await ai.call("save_creatures", { pass, creatures: [{ key: "goblin", name: "Goblin", isPlayerCharacter: false }] })).isError).toBe(false);
+    const { json } = await ai.call("get_build", { pass });
+    const items = json.items as Record<string, unknown>[];
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "creature", key: "goblin", published: false });
+    expect(items[0]).not.toHaveProperty("updatedAt");
+    expect(items[0]).not.toHaveProperty("publishedId");
+  });
+
   it("the field guide says what can be stored and what can't (5.3)", async () => {
     const { pass } = await startBuild();
     const { text } = await ai.call("get_build", { pass });

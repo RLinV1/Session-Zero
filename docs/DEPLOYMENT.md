@@ -95,6 +95,7 @@ always-on container (Fargate service, or Cloud Run with min instances 1 and CPU 
 | `SEED_DEV_ACCOUNT` | Never set |
 | `ADMIN_ACCOUNT_IDS` | Optional. Account ids, comma-separated, that may open `/admin/stats` (aggregate launch counts, ADR 0080). Empty means nobody, and the page answers 404 |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Optional. With exactly one id in `ADMIN_ACCOUNT_IDS`, the server creates that verified account on start if no account has the id. It never changes an existing account (a changed password stays). If another account holds the email, nothing is created and the log warns. Admin access stays by id |
+| `OPENAI_APPS_CHALLENGE_TOKEN` | Optional. The domain-verification token OpenAI's plugin portal shows for the Studio plugin. The server answers `GET /.well-known/openai-apps-challenge` with exactly this token as `text/plain`; unset, that path answers 404. Up to 512 printable characters, no spaces; anything else stops startup |
 | `ADMIN_EMAIL` (feedback) | Feedback notices go to `ADMIN_EMAIL` with the cleaned screenshots attached, capped at 20 a day; they need the same mail settings as verification |
 
 In production, sign-up sends a one-time link (valid 24 hours) to the address, and sign-in is refused until it is used. The link is the first entry of `CLIENT_ORIGIN` plus `/verify-email?token=...`, so `CLIENT_ORIGIN` must be the public site address, for example `https://sessionzero.codes`. Outside production nothing is sent and accounts are verified at once. Existing accounts are marked verified by the migration.
@@ -178,8 +179,14 @@ the usual `up -d --build`. Then check:
 - an unauthenticated `POST /mcp/studio` returns 401 with a `WWW-Authenticate: Bearer` challenge;
 - the server becomes healthy. A missing or wrong Studio setting stops it at startup with a message saying which.
 
-ChatGPT connects to `<origin>/mcp/studio`. After any deploy that adds or renames Studio tools, open the app in
-ChatGPT's settings and choose **Refresh tools**; new chats keep the old tool list until then.
+ChatGPT connects to `<origin>/mcp/studio`. After any deploy that adds or renames Studio tools, or changes their
+annotations, open the app in ChatGPT's settings and choose **Refresh tools**; new chats keep the old tool list until then.
+
+To verify the domain for the plugin directory, copy the token from OpenAI's portal (Connect MCP server) into
+`OPENAI_APPS_CHALLENGE_TOKEN` in `.env.production`, run `up -d` again, then check that
+`curl -i https://<site>/.well-known/openai-apps-challenge` returns 200, `Content-Type: text/plain` and exactly the
+token, before choosing Verify in the portal. The path must reach the origin unchanged: no Cloudflare cache rule,
+challenge or Bot Fight Mode on it ([`EDGE-PROTECTION.md`](EDGE-PROTECTION.md)).
 
 ### Record the size of older uploads
 

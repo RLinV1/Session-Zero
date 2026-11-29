@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
-import { DEFAULT_GRID, type StudioScene } from "@vtt/shared";
+import { DEFAULT_GRID, type StudioAppScene } from "@vtt/shared";
 import { hex, MAP_PALETTE } from "../board/mapPalette";
 import { MapViewport } from "./MapViewport";
 import { TerrainCells } from "./TerrainCells";
@@ -9,7 +9,7 @@ export type StudioMapInteraction = Partial<Pick<ComponentProps<typeof MapViewpor
   "mode" | "pan" | "focus" | "focusRect" | "onPress" | "onMove" | "onRelease" | "onCancel" | "onKeyDown">>;
 
 export function StudioSceneMap({ scene, media, locale, interaction, drawOverlay, toolbar, reportIssues = true }: {
-  scene: StudioScene;
+  scene: StudioAppScene;
   media: Readonly<Record<string, string>>;
   locale: StudioLocale;
   interaction?: StudioMapInteraction;
@@ -27,7 +27,7 @@ export function StudioSceneMap({ scene, media, locale, interaction, drawOverlay,
   const suggestion = scene.detection?.status === "suggested" ? scene.detection.suggestion : null;
   const grid = scene.grid ?? (suggestion ? { ...DEFAULT_GRID, ...suggestion } : null);
   const countTerrain = scene.terrain.reduce((count, run) => count + run.end - run.start + 1, 0);
-  const labelFor = (token: StudioScene["tokens"][number]) => t("placementLabel", { name: token.name, visibility: t(token.hidden ? "hidden" : "visible") });
+  const labelFor = (token: StudioAppScene["tokens"][number]) => t("placementLabel", { name: token.name, visibility: t(token.hidden ? "hidden" : "visible") });
   return source ? <>
       <fieldset className="studio-layer-controls"><legend>{t("layers")}</legend>{(Object.keys(layers) as (keyof typeof layers)[]).map((layer) => <label key={layer}>
         <input type="checkbox" checked={layers[layer]} onChange={(event) => setLayers((current) => ({ ...current, [layer]: event.target.checked }))} />{t(layer)}
