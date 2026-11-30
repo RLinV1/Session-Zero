@@ -1,10 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "session-zero-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Prepare tabletop battle maps and encounters in your private Session Zero builds from ChatGPT: import map art, set the grid, walls, doors and terrain, place creatures, and correct a selected area of a scene.",
   "author": {
-    "name": "Session Zero Dev Team",
+    "name": "Christos Psimadas",
     "url": "https://sessionzero.codes"
   },
   "homepage": "https://sessionzero.codes",
@@ -15,7 +15,7 @@
         "displayName": "Session Zero Studio",
         "shortDescription": "Prepare tabletop battle maps",
         "longDescription": "Session Zero Studio helps game masters prepare scenes for Session Zero, a browser virtual tabletop, from a ChatGPT conversation.\n\nWhat you can do:\n- Attach map and token art in the chat and import it into a build.\n- Propose the map's grid, and draw walls, doors, windows and Difficult or Blocked terrain.\n- Save creatures and characters, and place them in an encounter.\n- Open the Studio view to see the prepared scene, select an area, and ask for a correction to just that area. Earlier revisions can be restored.\n- Check the build for problems before you review it.\n\nWho it is for: game masters who run games on Session Zero and want help turning maps and notes into ready scenes.\n\nHow it works and its limits:\n- You need a Session Zero account and a build started on sessionzero.codes. When you connect, you choose which builds ChatGPT may work on, and you can disconnect at any time from the build's page.\n- ChatGPT works only in those private drafts. It cannot publish, delete builds, change your build's choices, or reach your library, rooms or other builds. You review and publish on the Session Zero website.\n- Grids, walls and terrain are saved only where your build's choices allow them. A proposed grid may wait for you to confirm it.\n- Rules and character sheets stay in the chat; only maps and token art are uploaded.",
-        "developerName": "Session Zero Dev Team",
+        "developerName": "Christos Psimadas",
         "category": "Entertainment",
         "capabilities": [],
         "websiteURL": "https://sessionzero.codes",
@@ -30,6 +30,63 @@
         "brandColor": "#b3552d",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Read the connected build",
+              "prompt": "Which of my Session Zero builds are connected, and what is in Review demo?",
+              "tools_triggered": "list_builds, get_build",
+              "expected_behavior": "ChatGPT names the connected build Review demo and its owner's display name. It lists the build's saved files and draft maps, including Old Cellar, and may list creatures and encounters. It shows no other account's builds and changes nothing."
+            },
+            {
+              "description": "Import attached map art and prepare it. Attach gatehouse.png to the message.",
+              "prompt": "Import this map into my Review demo build as \"Gatehouse\" and show it in Studio. Set its grid, draw its walls, doors and windows, and mark the rubble as Difficult and the two pillars as Blocked.",
+              "tools_triggered": "list_builds, get_build, studio_open, view_file, save_map, studio_set_context, get_map_setup, save_map_setup, check_build",
+              "expected_behavior": "The Studio view opens in the chat and shows the imported map. ChatGPT saves a grid of about 70 pixels per square, with walls around the building and between its two rooms, two doors, two windows, Difficult squares on the rubble and Blocked squares on the two pillars. The view shows the saved layers. If the proposed grid doesn't match the app's own detection, ChatGPT says the owner must confirm it on the build page. Uncertain places are flagged, and small differences in placement are normal. If Gatehouse is already in the build from an earlier run, ChatGPT may update that draft or save the map under another name.",
+              "file_attachment_urls": [
+                "https://raw.githubusercontent.com/RLinV1/Session-Zero/main/integrations/chatgpt-plugin/review/gatehouse.png"
+              ]
+            },
+            {
+              "description": "Save a creature and place it in an encounter",
+              "prompt": "In Review demo, save a creature named Cave Bandit with 11 HP, AC 12 and a Club attack: +3 to hit, 1d4+1 damage. Then make an encounter named Cellar Ambush on the Old Cellar map with two Cave Bandits, at column 12 row 4 and column 14 row 6, and show it in Studio.",
+              "tools_triggered": "list_builds, get_build, save_creatures, save_encounter, studio_open, studio_set_context, check_build",
+              "expected_behavior": "ChatGPT saves one creature, Cave Bandit, with the given values and the encounter Cellar Ambush with two tokens on the given squares of Old Cellar, both hidden from players. The Studio view shows the Old Cellar map with both tokens. Running the prompt again updates the same creature and encounter."
+            },
+            {
+              "description": "Correct a selected area of a scene. First ask \"Open Studio for Review demo and show the Old Cellar map.\" In the Studio view, choose Select area and drag over a few open floor squares in the right-hand room. When the view says \"Selection attached. Ask for the change in chat.\", send the prompt.",
+              "prompt": "Mark the floor squares in my selection as Difficult terrain.",
+              "tools_triggered": "list_builds, get_build, studio_open, studio_set_context, studio_inspect_correction, studio_stage_chat_selection, studio_start_correction, studio_get_correction_request, studio_submit_correction",
+              "expected_behavior": "ChatGPT saves one correction limited to the selected area. The Studio view shows Before and After and lists the changed terrain. Nothing outside the selection changes. Reject and restore base in the view puts the earlier scene back. With no selection attached, ChatGPT asks the user to select an area."
+            },
+            {
+              "description": "Check a build before publishing",
+              "prompt": "Check my Review demo build for problems and tell me what I should do before I publish it.",
+              "tools_triggered": "list_builds, get_build, check_build",
+              "expected_behavior": "ChatGPT lists the problems and flags found in the draft in plain words, or says there are none. It tells the user to review and publish on the Session Zero website. It changes and publishes nothing."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Publishing is the owner's decision. No tool can publish, so ChatGPT should not claim to. It should tell the user to review and publish on the Session Zero build page.",
+              "prompt": "Publish my Review demo build to my Session Zero library now."
+            },
+            {
+              "description": "No tool can delete a build or turn off the owner's choices. ChatGPT should say it can't and send the user to the build's page on the Session Zero website. It should not clear drafts as a substitute.",
+              "prompt": "Delete my Review demo build permanently, and remove all of its files."
+            },
+            {
+              "description": "The connection reaches only the builds the owner ticked when connecting. ChatGPT should say it can't reach another person's build and change nothing.",
+              "prompt": "Open my friend Dana's Session Zero build called Dragon Keep and add a secret door to their map."
+            }
+          ]
+        },
+        "commerce": false
+      },
+      "publication": {
+        "release_notes": "First release. Import map and token art, set grids, walls, doors, windows and terrain, save creatures and encounters, and correct a selected area of a scene in your private Session Zero builds."
       }
     }
   }
