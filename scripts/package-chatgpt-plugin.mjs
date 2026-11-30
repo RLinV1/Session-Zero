@@ -5,8 +5,8 @@
 //   npm run package:chatgpt-plugin            # check, then write integrations/chatgpt-plugin/dist/session-zero-studio.zip
 //   node scripts/package-chatgpt-plugin.mjs --check [--root <folder>]
 //
-// The ZIP holds plugin.json, mcp.json and the icons at its root, and nothing else. Test cases, the demo
-// video and reviewer access are entered in OpenAI's portal, never in the package.
+// The ZIP holds plugin.json, mcp.json and the icons at its root, and nothing else. The test cases are in
+// plugin.json: OpenAI's portal shows them read-only. The demo video and reviewer access are entered there.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve, sep } from "node:path";
@@ -18,7 +18,7 @@ const ROOT = rootArg > 0 ? resolve(process.argv[rootArg + 1]) : join(dirname(fil
 const STUDIO_URL = "https://sessionzero.codes/mcp/studio";
 const ZIP = join(ROOT, "dist", "session-zero-studio.zip");
 /** Files in the folder that are not uploaded. */
-const NOT_PACKAGED = new Set(["README.md", "dist"]);
+const NOT_PACKAGED = new Set(["README.md", "dist", "review"]);
 
 const problems = [];
 const problem = (message) => problems.push(message);
@@ -84,6 +84,17 @@ for (const [field, against, name] of [["brandColor", "#ffffff", "white"], ["bran
   if (contrast(luminance(color), luminance(against)) < 2) problem(`interface.${field} needs at least 2:1 contrast against ${name}`);
 }
 if (ui.brandColor && !ui.brandColorDark && contrast(luminance(ui.brandColor), luminance("#212121")) < 2) problem("interface.brandColor needs at least 2:1 against #212121 when no brandColorDark is given");
+
+// ---------- review test cases ----------
+const review = plugin.extensions?.["com.openai"]?.review ?? {};
+for (const [kind, count, required] of [["positive", 5, ["description", "prompt", "tools_triggered", "expected_behavior"]], ["negative", 3, ["description", "prompt"]]]) {
+  const cases = review.test_cases?.[kind] ?? [];
+  if (cases.length !== count) problem(`review.test_cases.${kind} needs exactly ${count} cases, not ${cases.length}`);
+  cases.forEach((testCase, i) => {
+    for (const field of required) text(`review.test_cases.${kind}[${i}].${field}`, testCase[field], 4000);
+    for (const url of testCase.file_attachment_urls ?? []) httpsUrl(`review.test_cases.${kind}[${i}].file_attachment_urls`, url, 2048);
+  });
+}
 
 // The guidelines: no "Plugin" or "MCP" in the name, no pricing or promotions in the listing.
 for (const [field, value] of [["name", plugin.name], ["interface.displayName", ui.displayName], ["interface.shortDescription", ui.shortDescription]]) {

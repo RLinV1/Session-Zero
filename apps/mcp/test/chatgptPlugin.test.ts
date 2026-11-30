@@ -4,13 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { STUDIO_TOOLS } from "../src/buildTools";
 
 const SCRIPT = fileURLToPath(new URL("../../../scripts/package-chatgpt-plugin.mjs", import.meta.url));
 const PACKAGE = fileURLToPath(new URL("../../../integrations/chatgpt-plugin/", import.meta.url));
 
 /** Just enough of plugin.json and mcp.json for the tests to break them. */
 type Ui = Record<string, unknown> & { longDescription: string };
-type Plugin = { extensions: { "com.openai": { interface: Ui } } };
+type Case = Record<string, unknown> & { tools_triggered: string };
+type Plugin = { extensions: { "com.openai": { interface: Ui; review: { test_cases: { positive: Case[]; negative: Case[] } } } } };
 type Server = Record<string, unknown> & { extensions: { "com.openai": { auth: { client: Record<string, unknown> } } } };
 type Mcp = { mcpServers: Record<string, Server> };
 
@@ -88,5 +90,25 @@ describe("the ChatGPT plugin package (FR-GM-26, FR-GM-27)", () => {
     expect(output).toContain("interface.supportURL must be https");
     expect(output).toContain("must both be the verified developer identity");
     expect(output).toContain("the MCP server must be https://sessionzero.codes/mcp/studio");
+  });
+
+  it("names only real Studio tools in the test cases, and covers the main ones", () => {
+    const plugin = JSON.parse(readFileSync(join(PACKAGE, "plugin.json"), "utf8")) as Plugin;
+    const named = plugin.extensions["com.openai"].review.test_cases.positive.flatMap((c) => c.tools_triggered.split(", "));
+    expect(named.filter((name) => !STUDIO_TOOLS.includes(name))).toEqual([]);
+    expect(named).toEqual(expect.arrayContaining(["studio_open", "save_map_setup", "save_encounter", "studio_submit_correction", "check_build"]));
+  });
+
+  it("refuses a missing test case, a case with no expected result and an attachment that isn't https", () => {
+    const { status, output } = check(brokenCopy((plugin) => {
+      const { positive, negative } = plugin.extensions["com.openai"].review.test_cases;
+      negative.pop();
+      delete positive[0]!.expected_behavior;
+      positive[1]!.file_attachment_urls = ["http://example.test/map.png"];
+    }));
+    expect(status).toBe(1);
+    expect(output).toContain("review.test_cases.negative needs exactly 3 cases, not 2");
+    expect(output).toContain("review.test_cases.positive[0].expected_behavior is required");
+    expect(output).toContain("review.test_cases.positive[1].file_attachment_urls must be https");
   });
 });
