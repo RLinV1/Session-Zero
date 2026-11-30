@@ -58,13 +58,13 @@
             {
               "description": "Correct a selected area of a scene. First ask \"Open Studio for Review demo and show the Old Cellar map.\" In the Studio view, choose Select area and drag over a few open floor squares in the right-hand room. When the view says \"Selection attached. Ask for the change in chat.\", send the prompt.",
               "prompt": "Mark the floor squares in my selection as Difficult terrain.",
-              "tools_triggered": "list_builds, studio_open, studio_set_context, studio_inspect_correction, studio_stage_chat_selection, studio_start_correction, studio_get_correction_request, studio_submit_correction",
+              "tools_triggered": "list_builds, get_build, studio_open, studio_set_context, studio_inspect_correction, studio_stage_chat_selection, studio_start_correction, studio_get_correction_request, studio_submit_correction",
               "expected_behavior": "ChatGPT saves one correction limited to the selected area. The Studio view shows Before and After and lists the changed terrain. Nothing outside the selection changes. Reject and restore base in the view puts the earlier scene back. With no selection attached, ChatGPT asks the user to select an area."
             },
             {
               "description": "Check a build before publishing",
               "prompt": "Check my Review demo build for problems and tell me what I should do before I publish it.",
-              "tools_triggered": "list_builds, check_build",
+              "tools_triggered": "list_builds, get_build, check_build",
               "expected_behavior": "ChatGPT lists the problems and flags found in the draft in plain words, or says there are none. It tells the user to review and publish on the Session Zero website. It changes and publishes nothing."
             }
           ],
