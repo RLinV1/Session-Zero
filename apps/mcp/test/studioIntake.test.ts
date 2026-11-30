@@ -105,7 +105,7 @@ describe("Studio connected intake and static UI (FR-GM-26, FR-GM-27)",()=>{
         expect(JSON.stringify(body)).not.toContain(secret);
         expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
       }
-      expect(warn.mock.calls).toEqual([[JSON.stringify({ event: "studio_attachment_origin_refused", origin: "https://web-sandbox.oaiusercontent.com" })]]);
+      expect(warn.mock.calls).toEqual([[JSON.stringify({ event: "studio_attachment_origin_refused", origin: "https://web-sandbox.oaiusercontent.com", reason: "host" })]]);
       expect(await s.room.store.listBuildFiles(s.build.id)).toHaveLength(0);
     } finally { warn.mockRestore(); }
   });

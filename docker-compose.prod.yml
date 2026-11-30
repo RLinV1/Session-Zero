@@ -164,6 +164,8 @@ services:
       STUDIO_PUBLIC_ORIGIN: ${STUDIO_PUBLIC_ORIGIN:-}
       STUDIO_MEDIA_MODE: ${STUDIO_MEDIA_MODE:-}
       STUDIO_PRIVATE_DIR: /app/apps/server/studio-private
+      # Exact extra hosts ChatGPT attachments may come from (docs/DEPLOYMENT.md). Empty: the built-in rules only.
+      STUDIO_EXTRA_DOWNLOAD_HOSTS: ${STUDIO_EXTRA_DOWNLOAD_HOSTS:-}
       # OpenAI's plugin domain-verification token (docs/DEPLOYMENT.md). Empty: the challenge path answers 404.
       OPENAI_APPS_CHALLENGE_TOKEN: ${OPENAI_APPS_CHALLENGE_TOKEN:-}
     volumes:

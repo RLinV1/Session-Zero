@@ -2,8 +2,32 @@ import https from "node:https";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP, BlockList } from "node:net";
 
-// ChatGPT composer download hosts only. See the regional-host amendment in design D9.
+// ChatGPT composer download hosts only. See the attachment-origin amendments in design D9.
 const COMPOSER_DOWNLOAD_HOST = /^sdmntpr[a-z0-9]{2,32}\.oaiusercontent\.com$/;
+/**
+ * The same storage by its Azure name, which Chat mode sends. Anyone can register an unused Azure account
+ * name (24 characters at most), so one counts only if OpenAI's own domain has the matching name: `composerTwin`.
+ */
+const AZURE_DOWNLOAD_HOST = /^oaisdmntpr([a-z0-9]{2,14})\.blob\.core\.windows\.net$/;
+/** Ends in a dot, so a DNS search suffix can never supply a name OpenAI's domain doesn't have. */
+const composerTwin = (hostname: string) => {
+  const region = AZURE_DOWNLOAD_HOST.exec(hostname)?.[1];
+  return region === undefined ? null : `sdmntpr${region}.oaiusercontent.com.`;
+};
+const MAX_EXTRA_HOSTS = 10;
+const EXTRA_HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+/**
+ * `STUDIO_EXTRA_DOWNLOAD_HOSTS`: exact hostnames, comma-separated, for when ChatGPT starts sending files from
+ * somewhere new. No wildcards, addresses or ports; a malformed value stops the server. Every other check still applies.
+ */
+export function studioDownloadHostsFromEnv(value = process.env.STUDIO_EXTRA_DOWNLOAD_HOSTS): ReadonlySet<string> {
+  const hosts = new Set((value ?? "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean));
+  if (hosts.size > MAX_EXTRA_HOSTS || [...hosts].some((host) => !EXTRA_HOST.test(host))) {
+    throw new Error(`STUDIO_EXTRA_DOWNLOAD_HOSTS must be at most ${MAX_EXTRA_HOSTS} exact hostnames such as files.example.com, separated by commas`);
+  }
+  return hosts;
+}
+const NO_EXTRA_HOSTS: ReadonlySet<string> = new Set();
 export const STUDIO_FILE_BYTES = 25 * 1024 ** 2;
 export const STUDIO_DOWNLOAD_MS = 20_000;
 export class StudioIntakeError extends Error {
@@ -19,31 +43,47 @@ export const publicDownloadAddress = (address: string) => {
   const family = isIP(address);
   return family === 4 ? !nonPublic4.check(address, "ipv4") : family === 6 && global6.check(address, "ipv6") && !nonPublic6.check(address, "ipv6");
 };
-function refuseOrigin(origin: string | null): never {
-  console.warn(JSON.stringify({ event: "studio_attachment_origin_refused", origin }));
+/** Why: a malformed link, a host off the list, an Azure host OpenAI's domain doesn't match, or a non-public DNS answer. */
+function refuseOrigin(origin: string | null, reason: "url" | "host" | "twin" | "address"): never {
+  console.warn(JSON.stringify({ event: "studio_attachment_origin_refused", origin, reason }));
   throw new StudioIntakeError("origin");
 }
-export function studioDownloadUrl(raw: string): URL {
+export function studioDownloadUrl(raw: string, extraHosts = NO_EXTRA_HOSTS): URL {
   let url: URL;
-  try { url = new URL(raw); } catch { return refuseOrigin(null); }
+  try { url = new URL(raw); } catch { return refuseOrigin(null, "url"); }
   // Check the raw authority as well, folding only ASCII case. URL normalizes empty
   // userinfo and escaped or IDNA-mapped hostnames.
   const authority = /^https:\/\/([^/?#]+)/i.exec(raw)?.[1]?.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
   const defaultAuthority = authority === url.hostname || authority === `${url.hostname}:443`;
-  if (url.protocol !== "https:" || url.port || !defaultAuthority ||
-      !COMPOSER_DOWNLOAD_HOST.test(url.hostname) || /[\\# \p{Cc}]/u.test(raw)) {
-    refuseOrigin(url.origin);
-  }
+  if (url.protocol !== "https:" || url.port || !defaultAuthority || /[\\# \p{Cc}]/u.test(raw)) refuseOrigin(url.origin, "url");
+  if (!COMPOSER_DOWNLOAD_HOST.test(url.hostname) && !AZURE_DOWNLOAD_HOST.test(url.hostname) && !extraHosts.has(url.hostname)) refuseOrigin(url.origin, "host");
   return url;
 }
 export type OriginalDownloader = (url: string) => Promise<Buffer>;
 
+/** Every DNS answer for `hostname`, or none if the name doesn't exist. Any other DNS failure is a failed download. */
+async function resolveAll(hostname: string, signal: AbortSignal) {
+  return Promise.race([
+    dnsLookup(hostname, { all: true }),
+    new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new StudioIntakeError("download")), { once: true })),
+  ]).catch((error: unknown) => {
+    const code = (error as { code?: unknown }).code;
+    if (code === "ENOTFOUND" || code === "ENODATA") return [];
+    throw new StudioIntakeError("download");
+  });
+}
+const allPublic = (answers: { address: string }[]) => answers.length > 0 && answers.every((answer) => publicDownloadAddress(answer.address));
+
 /** Never send application headers. The validated address is used by this very TLS connection. */
-export async function downloadStudioOriginal(raw: string): Promise<Buffer> {
-  const url = studioDownloadUrl(raw);
+export async function downloadStudioOriginal(raw: string, extraHosts = NO_EXTRA_HOSTS): Promise<Buffer> {
+  const url = studioDownloadUrl(raw, extraHosts);
   const signal = AbortSignal.timeout(STUDIO_DOWNLOAD_MS);
-  const answers = await Promise.race([dnsLookup(url.hostname, { all: true }), new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new StudioIntakeError("download")), { once: true }))]).catch(() => { throw new StudioIntakeError("download"); });
-  if (!answers.length || answers.some((a) => !publicDownloadAddress(a.address))) refuseOrigin(url.origin);
+  const twin = extraHosts.has(url.hostname) ? null : composerTwin(url.hostname);
+  if (twin && !allPublic(await resolveAll(twin, signal))) refuseOrigin(url.origin, "twin");
+  const answers = await resolveAll(url.hostname, signal);
+  // A host on the list that doesn't exist right now is a failed download; only a non-public answer is a refusal.
+  if (!answers.length) throw new StudioIntakeError("download");
+  if (!allPublic(answers)) refuseOrigin(url.origin, "address");
   const selected = answers[0]!;
   return new Promise<Buffer>((resolve, reject) => {
     const fail = (code: StudioIntakeError["code"]) => reject(new StudioIntakeError(code));
@@ -68,4 +108,10 @@ export async function downloadStudioOriginal(raw: string): Promise<Buffer> {
     });
     request.on("error", () => fail("download"));
   });
+}
+
+/** The server's downloader. Reading the setting here makes a malformed one stop startup. */
+export function studioDownloaderFromEnv(): OriginalDownloader {
+  const extraHosts = studioDownloadHostsFromEnv();
+  return (url) => downloadStudioOriginal(url, extraHosts);
 }
