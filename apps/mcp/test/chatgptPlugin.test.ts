@@ -52,7 +52,7 @@ describe("the ChatGPT plugin package (FR-GM-26, FR-GM-27)", () => {
     });
     const ui = JSON.parse(readFileSync(join(PACKAGE, "plugin.json"), "utf8")).extensions["com.openai"].interface;
     expect(ui).toMatchObject({
-      developerName: "Session Zero Dev Team", websiteURL: "https://sessionzero.codes", supportURL: "https://sessionzero.codes/privacy#contact",
+      developerName: "Christos Psimadas", websiteURL: "https://sessionzero.codes", supportURL: "https://sessionzero.codes/privacy#contact",
       privacyPolicyURL: "https://sessionzero.codes/privacy", termsOfServiceURL: "https://sessionzero.codes/terms",
     });
   });

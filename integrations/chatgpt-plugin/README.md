@@ -5,7 +5,7 @@ FR-GM-26, FR-GM-27). It follows OpenAI's [Submit plugins](https://developers.ope
 page as checked on 2026-11-28.
 
 - `plugin.json`: the listing (Agent Plugins 1.0.0 with `extensions.com.openai.interface`). The developer
-  name must match the identity verified with OpenAI: **Session Zero Dev Team**.
+  name must match the identity verified with OpenAI: **Christos Psimadas**.
 - `mcp.json`: one server, `https://sessionzero.codes/mcp/studio`, OAuth with dynamic client registration.
   No headers, client id or secret.
 - `assets/icon.png`: the site's brand mark, 256×256 PNG.
