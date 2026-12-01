@@ -790,7 +790,7 @@ checkpoint previews are built through the same filters.
 | FR-GM-08 | Token setup | `token.create/configure/setImage/setStats`, creatures, duplicate (ADR 0026, 0033) | B |
 | FR-GM-09 | Editable walls and portals | `wall.*`, `portal.set` (ADR 0029, 0030) | B |
 | FR-GM-10 | Token ownership assignment | `token.setOwners`, roster UI | B |
-| FR-GM-11 | Vision-based map parsing | `wall-detection` queue → `vision-walls` (ADR 0029, 0038) | ~ |
+| FR-GM-11 | Vision-based map parsing | AI game builder's walls, doors and windows choice (FR-GM-26, ADR 0053); `wall-detection` queue → `vision-walls` (ADR 0029, 0038) | B |
 | FR-GM-12 | UVTT export | `uvtt/exportScene.ts` | B |
 | FR-GM-13 | Reusable encounter templates | `encounter_templates`, `encounter.apply` (ADR 0024, 0033) | B |
 | FR-GM-14 | GM and player roles | `Participant.role` | B |
@@ -834,10 +834,11 @@ checkpoint previews are built through the same filters.
 | FR-REC-03 | Append-only recovery history | Compensating events, insert-only schema | B |
 
 **Why the partials are partial.**
-FR-GM-11 detects walls, with confidence, but does not yet classify doors and windows; the
-GM reviews every result on its preview before applying it, and adds portals by hand. The
-`vision-walls` worker is behind the `walls` compose profile and off in the deployed stack,
-so production wall detection must be switched on explicitly.
+FR-GM-11 is met through the AI game builder (FR-GM-26): with walls turned on, the GM's AI
+reads the map image and draws walls, doors and windows, and the GM sees every one before
+publishing. The separate `vision-walls` worker detects walls with confidence but does not
+classify doors and windows; it is behind the `walls` compose profile and off in the deployed
+stack, so it must be switched on explicitly.
 FR-TAC-04 draws lines, rectangles, circles and freehand strokes that the whole table sees,
 saved with the scene and drawn above fog and darkness (ADR 0064). Freehand goes beyond the
 README's original scope; strokes are simplified in the browser and bounded on the server.
