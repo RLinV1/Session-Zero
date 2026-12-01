@@ -1,5 +1,5 @@
 import { isStudioAlias, readStudioAlias } from "./domain/studioLibraryMedia";
-import { STUDIO_FILE_BYTES } from "./domain/studioDownload";
+import { STUDIO_FILE_BYTES, studioDownloaderFromEnv } from "./domain/studioDownload";
 import { privateJson } from "./http/privateJson";
 import { lstat } from "node:fs/promises";
 import { StudioMedia } from "./domain/studioMedia";
@@ -52,6 +52,7 @@ export interface AppOptions {
   /** Defaults to local disk, which is what tests and a container-less `pnpm dev` use. */
   assets?: AssetStore;
   studioMedia?: StudioMediaStore | null;
+  /** Fetches a chat attachment. Defaults to the real one, with `STUDIO_EXTRA_DOWNLOAD_HOSTS`. */
   studioDownloader?: OriginalDownloader;
   logger?: boolean;
   /** Browser origin allowed to open a socket; Socket.IO enforces CORS itself. */
@@ -128,7 +129,7 @@ export async function buildApp({
   uploadDir,
   assets,
   studioMedia = null,
-  studioDownloader,
+  studioDownloader = studioDownloaderFromEnv(),
   logger = false,
   clientOrigin = process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
   detector,

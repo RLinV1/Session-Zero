@@ -70,7 +70,12 @@ The Studio SHALL import original map and token art explicitly attached in ChatGP
 #### Scenario: Refused attachment origin
 - **WHEN** an attachment descriptor fails the composer origin policy
 - **THEN** Studio refuses intake and gives localized reattachment and website upload guidance
-- **AND** the server emits a structured refusal event containing only the origin from a parseable URL
+- **AND** the server emits a structured refusal event containing only a fixed reason and the origin from a parseable URL
+
+#### Scenario: Attachment from a regional Azure host
+- **WHEN** an attachment descriptor names a regional Azure storage host in the composer naming pattern
+- **THEN** Studio downloads it only if OpenAI's own file domain has the matching regional name with public addresses
+- **AND** otherwise refuses it before looking up or contacting the Azure host
 
 #### Scenario: Invalid file among valid files
 - **WHEN** one supplied file fails validation after another has been saved

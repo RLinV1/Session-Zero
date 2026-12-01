@@ -96,6 +96,7 @@ always-on container (Fargate service, or Cloud Run with min instances 1 and CPU 
 | `ADMIN_ACCOUNT_IDS` | Optional. Account ids, comma-separated, that may open `/admin/stats` (aggregate launch counts, ADR 0080). Empty means nobody, and the page answers 404 |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Optional. With exactly one id in `ADMIN_ACCOUNT_IDS`, the server creates that verified account on start if no account has the id. It never changes an existing account (a changed password stays). If another account holds the email, nothing is created and the log warns. Admin access stays by id |
 | `OPENAI_APPS_CHALLENGE_TOKEN` | Optional. The domain-verification token OpenAI's plugin portal shows for the Studio plugin. The server answers `GET /.well-known/openai-apps-challenge` with exactly this token as `text/plain`; unset, that path answers 404. Up to 512 printable characters, no spaces; anything else stops startup |
+| `STUDIO_EXTRA_DOWNLOAD_HOSTS` | Optional. Exact hostnames, comma-separated (at most ten), that Studio may also download ChatGPT attachments from. Only for OpenAI's own file hosts. No wildcards, IP addresses or ports; anything else stops startup |
 | `ADMIN_EMAIL` (feedback) | Feedback notices go to `ADMIN_EMAIL` with the cleaned screenshots attached, capped at 20 a day; they need the same mail settings as verification |
 
 In production, sign-up sends a one-time link (valid 24 hours) to the address, and sign-in is refused until it is used. The link is the first entry of `CLIENT_ORIGIN` plus `/verify-email?token=...`, so `CLIENT_ORIGIN` must be the public site address, for example `https://sessionzero.codes`. Outside production nothing is sent and accounts are verified at once. Existing accounts are marked verified by the migration.
@@ -181,6 +182,12 @@ the usual `up -d --build`. Then check:
 
 ChatGPT connects to `<origin>/mcp/studio`. After any deploy that adds or renames Studio tools, or changes their
 annotations, open the app in ChatGPT's settings and choose **Refresh tools**; new chats keep the old tool list until then.
+
+If importing a chat attachment fails with "The image could not be imported", look in the server log for
+`studio_attachment_origin_refused`. Its `reason` says why: `url` (malformed link), `host` (an address we don't know),
+`twin` (an Azure address with no matching OpenAI name) or `address` (this server's DNS gave a non-public answer). For
+`host`, if `origin` really is OpenAI's, add its exact hostname to `STUDIO_EXTRA_DOWNLOAD_HOSTS`, run `up -d` again, and
+report it so it becomes a rule (design D9 of `openspec/changes/interactive-ai-scene-studio`).
 
 To verify the domain for the plugin directory, copy the token from OpenAI's portal (Connect MCP server) into
 `OPENAI_APPS_CHALLENGE_TOKEN` in `.env.production`, run `up -d` again, then check that
