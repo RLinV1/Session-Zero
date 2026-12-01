@@ -12,13 +12,13 @@ Session Zero is a browser virtual tabletop for tabletop role-playing games. A ga
 
 The product is deployed at https://sessionzero.codes: [`DESIGN.md`](DESIGN.md) records status "deployed", on a single cloud VM behind Caddy, provisioned with the project's Terraform.
 
-Of the 52 requirements traced in [`DESIGN.md`](DESIGN.md) §6, every row is built except FR-GM-11 (vision-based wall parsing), which is partial. Between 2026-09-09 and 2026-11-19 we merged 219 pull requests, made 1,004 commits, wrote 84 ADR files and closed all 24 items from the first playtest. A second playtest raised 8 more items, and all 8 were resolved by 2026-11-25. AI was in every step of the loop: Claude Code turned Jira tickets into OpenSpec proposals and pull requests, review agents checked invariants, the AI drove the real app to verify UI changes, CodeRabbit reviewed 52 pull requests, and AI-run security audits drove the hardening of the live site. Section 5 gives the evidence; section 6 the costs.
+All 52 requirements traced in [`DESIGN.md`](DESIGN.md) §6 are built. FR-GM-11 (vision-based wall parsing) is met through the AI game builder, which draws walls, doors and windows on a map image for the GM to review. Between 2026-09-09 and 2026-11-19 we merged 219 pull requests, made 1,004 commits, wrote 84 ADR files and closed all 24 items from the first playtest. A second playtest raised 8 more items, and all 8 were resolved by 2026-11-25. AI was in every step of the loop: Claude Code turned Jira tickets into OpenSpec proposals and pull requests, review agents checked invariants, the AI drove the real app to verify UI changes, CodeRabbit reviewed 52 pull requests, and AI-run security audits drove the hardening of the live site. Section 5 gives the evidence; section 6 the costs.
 
 ---
 
 ## 2. What we built
 
-Requirement IDs refer to [`../README.md`](../README.md); status comes from the traceability table in [`DESIGN.md`](DESIGN.md) §6. Of its 52 rows, 51 are built and 1 is partial; none is "designed, not built".
+Requirement IDs refer to [`../README.md`](../README.md); status comes from the traceability table in [`DESIGN.md`](DESIGN.md) §6. All 52 of its rows are built; none is partial or "designed, not built".
 
 | Feature area | Requirements | What a user can do | Status |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Requirement IDs refer to [`../README.md`](../README.md); status comes from the t
 | Maps and grid | FR-GM-02 to FR-GM-05 | Upload or pick a map, run grid detection, preview and correct the grid | Built |
 | UVTT import and export | FR-GM-06, FR-GM-07, FR-GM-12 | Import Universal VTT files and export a scene | Built |
 | Walls, portals, line of sight | FR-GM-09, FR-GM-18, FR-GM-19 | Edit walls and doors, see dynamic line of sight | Built |
-| Wall detection from an image | FR-GM-11 | Detect walls with a confidence score; the GM reviews every result | **Partial**: doors and windows are not classified, and the worker is off in the deployed stack |
+| Wall detection from an image | FR-GM-11, FR-GM-26 | The AI game builder reads a map image and draws walls, doors and windows; the GM reviews every one before publishing ([`AI-GAME-BUILDER.md`](AI-GAME-BUILDER.md)) | Built. The separate `vision-walls` worker detects walls with a confidence score but does not classify doors and windows, and is off in the deployed stack |
 | Tokens, roles, ownership | FR-GM-08, FR-GM-10, FR-GM-16, FR-GM-24, FR-PL-04 | Create and duplicate tokens, hide them, assign owners | Built |
 | Fog of war | FR-GM-17 | Paint and reveal fog; players never receive hidden regions | Built |
 | Encounters and scenes | FR-GM-13, FR-GM-25, FR-PL-07 | Encounter templates, scene switching, replay for late joiners | Built |
@@ -262,7 +262,7 @@ All figures from commands run on 2026-11-20 unless noted (`git log`, `gh`, `ls`,
 | ADR files | 84 (numbers 0001 to 0078; 7 numbers used twice) |
 | OpenSpec | 139 archived changes, 52 open, 98 capability specs |
 | Jira issues (KAN) | 82: Done 58, In Review 12, To Do 12 |
-| Requirements traced | 52 rows: 51 built, 1 partial (`DESIGN.md` §6) |
+| Requirements traced | 52 rows: all 52 built (`DESIGN.md` §6) |
 | Test files | 471 (457 Vitest, 14 Playwright); about 4,190 Vitest and 50 Python cases per `testing.md` |
 | TypeScript and TSX lines | 159,020, including tests |
 | CodeRabbit | 52 of 219 merged PRs; 157 reviews; 262 inline comments |
