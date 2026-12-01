@@ -1,6 +1,6 @@
 # Playtest Feedback: Requests and Resolutions
 
-**Sources:** the team's in-person playtest notes. Playtest 1 is `docs/User_Feedback.txt`, recorded just before 2026-11-11, when work on it started. Playtest 2 is `docs/User_Feedback_2.txt`.
+**Sources:** the team's notes from two in-person playtests. Playtest 1's notes were recorded just before 2026-11-11, when work on them started. Every item in both sets of notes is listed below, so this document replaces them.
 **Status as of 2026-12-01:** all 24 Playtest 1 items resolved. Seven of the 8 Playtest 2 items are resolved and one (PB-08, door visibility) is partly addressed.
 
 This document turns the raw playtest notes into a formal list of requests. Each item says
