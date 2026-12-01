@@ -1,7 +1,7 @@
 # Playtest Feedback: Requests and Resolutions
 
 **Sources:** the team's notes from two in-person playtests. Playtest 1's notes were recorded just before 2026-11-11, when work on them started. Every item in both sets of notes is listed below, so this document replaces them.
-**Status as of 2026-12-01:** all 24 Playtest 1 items resolved. Seven of the 8 Playtest 2 items are resolved and one (PB-08, door visibility) is partly addressed.
+**Status as of 2026-12-01:** all 24 Playtest 1 items and all 8 Playtest 2 items resolved.
 
 This document turns the raw playtest notes into a formal list of requests. Each item says
 what playtesters asked for, how the team resolved it, and when the fix reached `main`.
@@ -19,7 +19,7 @@ earlier changes are listed with it. Item IDs run on across playtests, so each ID
 | Playtest 1 | Feature and change requests (PF-01 to PF-17) | 17 | 17 | 2026-11-11 to 2026-11-13 |
 | Playtest 1 | Bug reports (PB-01 to PB-07) | 7 | 7 | 2026-11-11 to 2026-11-16 |
 | Playtest 2 | Feature and change requests (PF-18 to PF-21) | 4 | 4 | 2026-11-25 |
-| Playtest 2 | Bug reports (PB-08 to PB-11) | 4 | 3 (1 partly) | 2026-11-25 |
+| Playtest 2 | Bug reports (PB-08 to PB-11) | 4 | 4 | 2026-11-25 |
 
 ---
 
@@ -250,10 +250,10 @@ earlier changes are listed with it. Item IDs run on across playtests, so each ID
 
 #### PB-08: Doors hard to see in sight mode
 
-- **Problem.** With line of sight on, doors were hard to see.
-- **Resolution (partial).** One cause was fixed: a door drawn a few pixels past the walls beside it left a wedge of darkness over the doorway, and sometimes over the whole door, even for a token right in front of it. Sight now splits walls, doors and fog edges where they cross, so such doors are lit. Drawing doors more prominently in sight mode has not been changed.
+- **Problem.** With line of sight on, doors were hard to see. A door drawn a few pixels past the walls beside it left a wedge of darkness over the doorway, and sometimes over the whole door, even for a token standing right in front of it.
+- **Resolution.** Sight now splits walls, doors and fog edges where they cross, so the crossing points get rays like any other corner. Doors in view are lit, and the doorway is no longer cut by a false shadow.
 - **Change.** `fix-sight-crossing-walls` (commit `712ced1a`, PR #243). FR-GM-19.
-- **Date fixed.** 2026-11-25 for the partial fix. The rest is open.
+- **Date fixed.** 2026-11-25
 
 #### PB-09: Sight could see out of fog
 

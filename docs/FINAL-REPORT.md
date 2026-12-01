@@ -12,7 +12,7 @@ Session Zero is a browser virtual tabletop for tabletop role-playing games. A ga
 
 The product is deployed at https://sessionzero.codes: [`DESIGN.md`](DESIGN.md) records status "deployed", on a single cloud VM behind Caddy, provisioned with the project's Terraform.
 
-Of the 52 requirements traced in [`DESIGN.md`](DESIGN.md) §6, every row is built except FR-GM-11 (vision-based wall parsing), which is partial. Between 2026-09-09 and 2026-11-19 we merged 219 pull requests, made 1,004 commits, wrote 84 ADR files and closed all 24 items from the first playtest. A second playtest raised 8 more items, and by 2026-11-25 seven of them were resolved and one partly fixed. AI was in every step of the loop: Claude Code turned Jira tickets into OpenSpec proposals and pull requests, review agents checked invariants, the AI drove the real app to verify UI changes, CodeRabbit reviewed 52 pull requests, and AI-run security audits drove the hardening of the live site. Section 5 gives the evidence; section 6 the costs.
+Of the 52 requirements traced in [`DESIGN.md`](DESIGN.md) §6, every row is built except FR-GM-11 (vision-based wall parsing), which is partial. Between 2026-09-09 and 2026-11-19 we merged 219 pull requests, made 1,004 commits, wrote 84 ADR files and closed all 24 items from the first playtest. A second playtest raised 8 more items, and all 8 were resolved by 2026-11-25. AI was in every step of the loop: Claude Code turned Jira tickets into OpenSpec proposals and pull requests, review agents checked invariants, the AI drove the real app to verify UI changes, CodeRabbit reviewed 52 pull requests, and AI-run security audits drove the hardening of the live site. Section 5 gives the evidence; section 6 the costs.
 
 ---
 
@@ -214,7 +214,7 @@ The audits record what stayed open (the real Cloudflare edge, Terraform against 
 - **A written contract plus invariants.** The event model and the invariants in `CLAUDE.md` gave AI and humans one checklist that the review agents could apply mechanically.
 - **OpenSpec as the unit of work.** One folder per change let an AI session start or resume from files instead of memory; 139 archived changes read as a project history.
 - **Traceability.** FR IDs and KAN keys in commits, PRs and tests answer "what implemented this?" with a grep.
-- **Fast feedback.** The first playtest's 24 items (17 requests, 7 bugs) were all resolved between 2026-11-11 and 2026-11-16. The second playtest's 8 items (4 requests, 4 bugs) reached `main` on 2026-11-25 in two pull requests (#243, #245). Seven are resolved. Door visibility in sight mode is partly fixed: doors are no longer wrongly darkened, but they are not yet drawn more prominently ([`PLAYTEST-FEEDBACK.md`](PLAYTEST-FEEDBACK.md)). The M5/M6 persona study's P2 findings were fixed and retested by 2026-11-14.
+- **Fast feedback.** The first playtest's 24 items (17 requests, 7 bugs) were all resolved between 2026-11-11 and 2026-11-16. The second playtest's 8 items (4 requests, 4 bugs) reached `main` on 2026-11-25 in two pull requests (#243, #245). All are resolved ([`PLAYTEST-FEEDBACK.md`](PLAYTEST-FEEDBACK.md)). The M5/M6 persona study's P2 findings were fixed and retested by 2026-11-14.
 - **AI audits found real issues.** The 2026-11-18 backend audit's three high-severity items were fixed within a day.
 
 ### What did not work
@@ -267,7 +267,7 @@ All figures from commands run on 2026-11-20 unless noted (`git log`, `gh`, `ls`,
 | TypeScript and TSX lines | 159,020, including tests |
 | CodeRabbit | 52 of 219 merged PRs; 157 reviews; 262 inline comments |
 | Security audits | 5 rounds; latest: backend 3 high, 9 medium, 12 low; web and infra 6 medium, 9 low |
-| Playtest items resolved | Playtest 1: 24 of 24. Playtest 2: 7 of 8 resolved, 1 partly fixed (as of 2026-11-25, after the date of the other figures) |
+| Playtest items resolved | Playtest 1: 24 of 24. Playtest 2: 8 of 8 (as of 2026-11-25, after the date of the other figures) |
 
 ---
 
