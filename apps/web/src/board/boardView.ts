@@ -1,3 +1,5 @@
+// Lets Pixi run under the deployed CSP, which has no 'unsafe-eval'.
+import "pixi.js/unsafe-eval";
 import { effectiveTerrain, emptyTerrain, cellAt, cellRect, type PaintRun, type TerrainRun, conditionAbbr, type AttackRange } from "@vtt/shared";
 import { MAP_PALETTE, outlineSegment, outlineTone, outlineVisibility, terrainColour, terrainHatch, terrainOutline } from "./mapPalette";
 import type { DoorsMode } from "./tools";

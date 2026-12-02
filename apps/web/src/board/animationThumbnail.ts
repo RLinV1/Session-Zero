@@ -1,3 +1,5 @@
+// Lets Pixi run under the deployed CSP, which has no 'unsafe-eval' (the board imports it too, but these stages load without it).
+import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import type { AnimationDef, AnimationShape } from "@vtt/shared";
 import { playNuke, playStrike, type FxHost } from "./fx";
