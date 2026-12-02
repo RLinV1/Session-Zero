@@ -104,10 +104,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      # Accepted advisories, each with why and how it clears (as ALLOWLIST in scripts/audit-ci.mjs):
+      # - CVE-2026-140095 (semver 3.1.0, fixed in 3.1.3): every bullmq release through 3.7.0 pins
+      #   semver==3.1.0 exactly, so pip can't install the fix alongside it. bullmq only calls semver
+      #   in utils.isRedisVersionLowerThan, on our own Redis server's version string, never user input.
+      #   Clears when bullmq loosens or bumps that pin: drop this flag then.
       - name: Audit vision dependencies
         run: |
           python -m pip install pip-audit
-          pip-audit -r services/vision/requirements.txt
+          pip-audit -r services/vision/requirements.txt --ignore-vuln CVE-2026-140095
 
   # Build only (no push): catches a broken production Dockerfile before it reaches a VM.
   images:

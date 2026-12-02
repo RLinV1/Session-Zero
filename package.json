@@ -35,5 +35,8 @@
     "eslint": "^9.17.0",
     "globals": "^15.13.0",
     "typescript-eslint": "^8.18.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }
