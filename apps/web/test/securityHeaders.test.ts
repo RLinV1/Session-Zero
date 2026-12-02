@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SECURITY_HEADERS } from "../securityHeaders";
 
@@ -22,5 +22,18 @@ describe("security headers (security-review-findings)", () => {
   it("never allows eval", () => {
     expect(caddyfile).not.toContain("unsafe-eval");
     expect(JSON.stringify(SECURITY_HEADERS)).not.toContain("unsafe-eval");
+  });
+
+  // Without the shim Pixi's renderer needs eval, so under this CSP it fails to start. The home
+  // page's attack stage did, and showed "needs WebGL" in production only: dev sends no CSP.
+  it("every module that starts a Pixi app loads Pixi's no-eval shim", () => {
+    const src = new URL("../src/", import.meta.url);
+    const starters = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file))
+      .filter((file) => /new Application\(/.test(readFileSync(new URL(file, src), "utf8")));
+    expect(starters.length).toBeGreaterThan(0);
+    for (const file of starters) {
+      expect(readFileSync(new URL(file, src), "utf8"), file).toContain('import "pixi.js/unsafe-eval";');
+    }
   });
 });

@@ -1,3 +1,5 @@
+// Lets Pixi run under the deployed CSP, which has no 'unsafe-eval' (the board imports it too, but these stages load without it).
+import "pixi.js/unsafe-eval";
 import { Application, Assets, CanvasTextMetrics, Container, Graphics, Sprite, Text, TextStyle, Texture } from "pixi.js";
 import { graphicsBudget, subscribeGraphicsSettings } from "../ui/clientSettings";
 import type { AnimationDef } from "@vtt/shared";
@@ -239,7 +241,9 @@ export class AnimationPreview {
         resolution: Math.min(window.devicePixelRatio || 1, graphicsBudget().resolution),
         autoStart: false,
       });
-    } catch {
+    } catch (error) {
+      // Any renderer failure lands here, not only a missing WebGL: keep the cause for the console.
+      console.warn("Animation preview: the renderer could not start", error);
       return false;
     }
     // Torn down while the renderer was starting.
